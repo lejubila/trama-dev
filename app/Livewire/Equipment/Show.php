@@ -17,6 +17,8 @@ use App\Livewire\Concerns\NotifiesGuide;
 use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
+use App\Support\BulkNames;
+use App\Support\VlanList;
 use App\Validation\TenantExists;
 use App\Validation\VnicBacking;
 use Illuminate\Contracts\View\View;
@@ -454,41 +456,11 @@ class Show extends Component
     }
 
     /**
-     * Generates the names list for a bulk create. The user-provided
-     * `ifName` is a template where the `%` character marks where the
-     * zero-padded number is to be inserted. `%%` is a literal escape for
-     * a percent sign. When no `%` appears at all, the number is appended
-     * at the end (backward-compatible with the old "prefix-only" mode).
-     *
-     * Pad length is the digit count of the LARGEST number in the range
-     * (start..start+quantity-1), so start=95/qty=10 yields 95..104 with
-     * width 3 → 095, 096, …, 104.
-     *
      * @return list<string>
      */
     private function generateBulkNames(): array
     {
-        $start = max(0, (int) $this->ifBulkStartFrom);
-        $quantity = max(1, min(256, (int) $this->ifBulkQuantity));
-        $max = $start + $quantity - 1;
-        $padLen = strlen((string) $max);
-
-        // Tolerate `%%` as a literal percent sign by parking it under a
-        // sentinel before checking for an actual `%` placeholder.
-        $sentinel = "\0";
-        $template = str_replace('%%', $sentinel, $this->ifName);
-        $hasPlaceholder = str_contains($template, '%');
-
-        $names = [];
-        for ($i = 0; $i < $quantity; $i++) {
-            $num = str_pad((string) ($start + $i), $padLen, '0', STR_PAD_LEFT);
-            $name = $hasPlaceholder
-                ? str_replace('%', $num, $template)
-                : $template.$num;
-            $names[] = str_replace($sentinel, '%', $name);
-        }
-
-        return $names;
+        return BulkNames::generate($this->ifName, (int) $this->ifBulkStartFrom, (int) $this->ifBulkQuantity);
     }
 
     /**
@@ -571,94 +543,21 @@ class Show extends Component
     }
 
     /**
-     * Parse a Cisco-style VLAN list like "1, 60, 100-105" into a sorted
-     * deduped integer array. Empty input returns null. Throws
-     * InvalidArgumentException on any malformed token (non-numeric, out of
-     * range 1-4094, or descending range like "10-9").
-     *
      * @return list<int>|null
      */
     private function parseVlanListOrNull(string $text): ?array
     {
-        $text = trim($text);
-        if ($text === '') {
-            return null;
-        }
-
-        $out = [];
-        foreach (explode(',', $text) as $token) {
-            $token = trim($token);
-            if ($token === '') {
-                continue;
-            }
-
-            if (str_contains($token, '-')) {
-                $parts = explode('-', $token, 2);
-                $from = trim($parts[0]);
-                $to = trim($parts[1]);
-                if (! ctype_digit($from) || ! ctype_digit($to)) {
-                    throw new \InvalidArgumentException(__('equipment.err_vlan_range', ['token' => $token]));
-                }
-                $from = (int) $from;
-                $to = (int) $to;
-                if ($from < 1 || $to < 1 || $from > 4094 || $to > 4094) {
-                    throw new \InvalidArgumentException(__('equipment.err_vlan_out_of_range', ['token' => $token]));
-                }
-                if ($from > $to) {
-                    throw new \InvalidArgumentException(__('equipment.err_vlan_inverted', ['token' => $token]));
-                }
-                for ($v = $from; $v <= $to; $v++) {
-                    $out[$v] = true;
-                }
-            } else {
-                if (! ctype_digit($token)) {
-                    throw new \InvalidArgumentException(__('equipment.err_vlan_token', ['token' => $token]));
-                }
-                $v = (int) $token;
-                if ($v < 1 || $v > 4094) {
-                    throw new \InvalidArgumentException(__('equipment.err_vlan_out_of_range', ['token' => $token]));
-                }
-                $out[$v] = true;
-            }
-        }
-
-        if ($out === []) {
-            return null;
-        }
-        $vlans = array_keys($out);
-        sort($vlans);
-
-        return $vlans;
+        return VlanList::parse($text);
     }
 
     /**
-     * Inverse of parseVlanListOrNull: compact "[1,2,3,5,6]" into "1-3, 5-6".
      * Public so the Blade view can render the value inline in the table.
+     *
+     * @param  array<int, int|string>|null  $vlans
      */
     public function formatVlanRanges(?array $vlans): string
     {
-        if ($vlans === null || $vlans === []) {
-            return '';
-        }
-        $vlans = array_values(array_unique(array_map('intval', $vlans)));
-        sort($vlans);
-
-        $ranges = [];
-        $start = $vlans[0];
-        $prev = $start;
-        foreach (array_slice($vlans, 1) as $v) {
-            if ($v === $prev + 1) {
-                $prev = $v;
-
-                continue;
-            }
-            $ranges[] = $start === $prev ? (string) $start : $start.'-'.$prev;
-            $start = $v;
-            $prev = $v;
-        }
-        $ranges[] = $start === $prev ? (string) $start : $start.'-'.$prev;
-
-        return implode(', ', $ranges);
+        return VlanList::format($vlans);
     }
 
     public function render(): View
