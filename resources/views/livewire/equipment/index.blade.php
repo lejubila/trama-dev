@@ -147,6 +147,9 @@
                     <p class="-mt-2 mb-4 text-sm text-gray-500">{{ __('equipment.duplicate_note', ['count' => $duplicatingInterfaceCount]) }}</p>
                 @endif
                 <form wire:submit="save" class="space-y-3">
+                    @if (! $editingId && ! $duplicatingFromId)
+                        <x-template-picker :options="$templateOptions" :preview="$templatePreview" />
+                    @endif
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-sm font-medium text-gray-700">{{ __('common.name') }}</label>

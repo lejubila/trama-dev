@@ -67,4 +67,11 @@ return [
     'toast_copied_tenant' => 'Template copiato nel cliente: :name.',
     'toast_copied_global' => 'Template copiato tra i globali: :name.',
     'toast_created_from_equipment' => 'Template :name creato dal dispositivo.',
+
+    'picker_label' => 'Da template',
+    'picker_none' => '— Nessuno: compilo a mano —',
+    'picker_preview' => '{0} Il template non ha interfacce|{1} Verrà creata :count interfaccia|[2,*] Verranno create :count interfacce',
+    'picker_more' => 'e altre :count',
+    'err_template_unavailable' => 'Il template scelto non è più disponibile.',
+    'toast_equipment_created' => 'Dispositivo creato dal template :template (:count interfacce).',
 ];

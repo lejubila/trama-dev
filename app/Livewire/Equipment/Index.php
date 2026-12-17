@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Livewire\Equipment;
 
 use App\Actions\Equipment\DuplicateEquipment;
+use App\Actions\Templates\CreateEquipmentFromTemplate;
 use App\Enums\EquipmentStatus;
 use App\Enums\EquipmentType;
 use App\Enums\HypervisorVendor;
 use App\Livewire\Concerns\NotifiesGuide;
 use App\Livewire\Concerns\RemembersFilters;
 use App\Livewire\Equipment\Concerns\EditsEquipmentDetails;
+use App\Livewire\Equipment\Concerns\UsesEquipmentTemplate;
 use App\Models\Equipment;
+use App\Models\EquipmentTemplate;
 use App\Models\NetworkInterface;
 use App\Models\Rack;
 use App\Models\Room;
@@ -34,7 +37,7 @@ use Livewire\WithPagination;
 #[Layout('layouts.app')]
 class Index extends Component
 {
-    use EditsEquipmentDetails, NotifiesGuide, RemembersFilters, WithFileUploads, WithPagination;
+    use EditsEquipmentDetails, NotifiesGuide, RemembersFilters, UsesEquipmentTemplate, WithFileUploads, WithPagination;
 
     #[Url(except: '')]
     public string $search = '';
@@ -180,7 +183,7 @@ class Index extends Component
     public function openCreate(): void
     {
         $this->authorize('create', Equipment::class);
-        $this->reset(['editingId', 'duplicatingFromId', 'rackId', 'roomId', 'hostEquipmentId', 'hypervisorVendor', 'vcpu', 'ramMb', 'diskGb', 'guestOs', 'mounted', 'positionUStart', 'existingIconPath', 'onTop']);
+        $this->reset(['editingId', 'duplicatingFromId', 'templateId', 'rackId', 'roomId', 'hostEquipmentId', 'hypervisorVendor', 'vcpu', 'ramMb', 'diskGb', 'guestOs', 'mounted', 'positionUStart', 'existingIconPath', 'onTop']);
         $this->resetDetails();
         $this->positionUHeight = 1;
         $this->positionOrient = 'front';
@@ -196,6 +199,7 @@ class Index extends Component
         $this->fillFormFrom($eq);
         $this->editingId = $eq->getKey();
         $this->duplicatingFromId = null;
+        $this->templateId = null;
         $this->resetErrorBag();
         $this->showForm = true;
     }
@@ -213,6 +217,7 @@ class Index extends Component
         $this->fillFormFrom($eq);
         $this->editingId = null;
         $this->duplicatingFromId = $eq->getKey();
+        $this->templateId = null;
         $this->name = $duplicator->nextName($eq);
         // Identifiers of the physical unit must not be cloned.
         $this->serial = '';
@@ -222,6 +227,18 @@ class Index extends Component
         $this->positionUStart = null;
         $this->resetErrorBag();
         $this->showForm = true;
+    }
+
+    /**
+     * A template of a device that lives outside racks (AP, VM…) unchecks
+     * "mounted"; a rack template leaves the user's choice alone, since the
+     * rack is picked in the same form.
+     */
+    protected function afterTemplateApplied(EquipmentTemplate $template): void
+    {
+        if (! $template->mounted) {
+            $this->mounted = false;
+        }
     }
 
     private function fillFormFrom(Equipment $eq): void
@@ -260,6 +277,16 @@ class Index extends Component
     public function save(RackPlacementService $placement): void
     {
         $this->validate();
+
+        $template = null;
+        if ($this->editingId === null && $this->duplicatingFromId === null && $this->templateId !== null) {
+            $template = $this->selectedTemplate();
+            if ($template === null) {
+                $this->addError('templateId', __('templates.err_template_unavailable'));
+
+                return;
+            }
+        }
 
         $isVm = $this->type === EquipmentType::VirtualMachine->value;
         $isHypervisor = $this->type === EquipmentType::Hypervisor->value;
@@ -386,6 +413,12 @@ class Index extends Component
 
                     return [$eq, app(DuplicateEquipment::class)->copyInterfaces($source, $eq)];
                 });
+            } elseif ($template !== null) {
+                $eq = app(CreateEquipmentFromTemplate::class)->execute(
+                    $template,
+                    $payload,
+                    copyIcon: ! $this->iconUpload instanceof TemporaryUploadedFile,
+                );
             } else {
                 $eq = Equipment::create($payload);
             }
@@ -396,10 +429,13 @@ class Index extends Component
                 $eq->update(['icon_path' => $this->copyIcon($source->icon_path, (int) $eq->tenant_id)]);
             }
 
-            $this->dispatch('toast', type: 'success', message: $source !== null
-                ? __('equipment.toast_duplicated', ['count' => $copied])
-                : __('equipment.toast_created'));
+            $this->dispatch('toast', type: 'success', message: match (true) {
+                $source !== null => __('equipment.toast_duplicated', ['count' => $copied]),
+                $template !== null => __('templates.toast_equipment_created', ['template' => $template->name, 'count' => $template->interfaces()->count()]),
+                default => __('equipment.toast_created'),
+            });
             $this->duplicatingFromId = null;
+            $this->templateId = null;
             $this->guideCreated('equipment', $eq);
         }
 
@@ -551,6 +587,10 @@ class Index extends Component
                     ->get(['id', 'name'])
                 : collect(),
             'hypervisorVendors' => HypervisorVendor::cases(),
+            'templateOptions' => $this->showForm && $this->editingId === null && $this->duplicatingFromId === null
+                ? $this->templateOptions()
+                : ['tenant' => collect(), 'global' => collect()],
+            'templatePreview' => $this->showForm && $this->editingId === null ? $this->templatePreview() : null,
             'duplicatingInterfaceCount' => $this->showForm && $this->duplicatingFromId !== null
                 ? NetworkInterface::query()->where('equipment_id', $this->duplicatingFromId)->count()
                 : 0,

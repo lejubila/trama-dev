@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Livewire\Racks;
 
+use App\Actions\Templates\CreateEquipmentFromTemplate;
 use App\Enums\EquipmentStatus;
 use App\Enums\EquipmentType;
 use App\Livewire\Concerns\NotifiesGuide;
 use App\Livewire\Equipment\Concerns\EditsEquipmentDetails;
+use App\Livewire\Equipment\Concerns\UsesEquipmentTemplate;
 use App\Models\Equipment;
 use App\Models\Rack;
 use App\Models\Tag;
@@ -20,7 +22,7 @@ use Livewire\WithFileUploads;
 
 class Elevation extends Component
 {
-    use EditsEquipmentDetails, NotifiesGuide, WithFileUploads;
+    use EditsEquipmentDetails, NotifiesGuide, UsesEquipmentTemplate, WithFileUploads;
 
     public Rack $rack;
 
@@ -89,6 +91,7 @@ class Elevation extends Component
         $this->authorize('create', Equipment::class);
 
         $this->resetDetails();
+        $this->templateId = null;
         $this->selectedU = $u;
         // The slot belongs to the side the user is currently viewing.
         // Falling back to component state keeps backwards-compat with
@@ -112,6 +115,7 @@ class Elevation extends Component
         $this->authorize('create', Equipment::class);
 
         $this->resetDetails();
+        $this->templateId = null;
         $this->selectedU = null;
         $this->onTop = true;
         $this->positionUHeight = 1;
@@ -124,6 +128,7 @@ class Elevation extends Component
         $this->showForm = false;
         $this->selectedU = null;
         $this->onTop = false;
+        $this->templateId = null;
     }
 
     public function saveEquipment(RackPlacementService $placement): void
@@ -140,13 +145,23 @@ class Elevation extends Component
         }
         $this->validate($rules);
 
+        $template = null;
+        if ($this->templateId !== null) {
+            $template = $this->selectedTemplate();
+            if ($template === null) {
+                $this->addError('templateId', __('templates.err_template_unavailable'));
+
+                return;
+            }
+        }
+
         if (! $this->onTop && ! $placement->canPlace($this->rack, $this->selectedU, $this->positionUHeight)) {
             $this->addError('positionUHeight', __($this->orient === 'rear' ? 'racks.error_occupied_rear' : 'racks.error_occupied_front'));
 
             return;
         }
 
-        $equipment = Equipment::create([
+        $payload = [
             ...$this->detailAttributes(),
             'rack_id' => $this->rack->getKey(),
             'room_id' => $this->rack->room_id,
@@ -155,7 +170,14 @@ class Elevation extends Component
             'position_u_start' => $this->onTop ? null : $this->selectedU,
             'position_u_height' => $this->onTop ? null : $this->positionUHeight,
             'position_orient' => $this->onTop ? null : $this->orient,
-        ]);
+        ];
+        $equipment = $template !== null
+            ? app(CreateEquipmentFromTemplate::class)->execute(
+                $template,
+                $payload,
+                copyIcon: ! $this->iconUpload instanceof TemporaryUploadedFile,
+            )
+            : Equipment::create($payload);
 
         if ($this->iconUpload instanceof TemporaryUploadedFile) {
             $equipment->update([
@@ -182,6 +204,8 @@ class Elevation extends Component
             'statuses' => EquipmentStatus::cases(),
             'allTags' => $this->showForm ? Tag::query()->orderBy('name')->get() : collect(),
             'canEdit' => auth()->user()?->can('create', Equipment::class) ?? false,
+            'templateOptions' => $this->showForm ? $this->templateOptions() : ['tenant' => collect(), 'global' => collect()],
+            'templatePreview' => $this->showForm ? $this->templatePreview() : null,
         ]);
     }
 }

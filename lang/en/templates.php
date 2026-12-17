@@ -67,4 +67,11 @@ return [
     'toast_copied_tenant' => 'Template copied to the customer: :name.',
     'toast_copied_global' => 'Template copied to the globals: :name.',
     'toast_created_from_equipment' => 'Template :name created from the device.',
+
+    'picker_label' => 'From template',
+    'picker_none' => '— None: fill in by hand —',
+    'picker_preview' => '{0} The template has no interfaces|{1} :count interface will be created|[2,*] :count interfaces will be created',
+    'picker_more' => 'and :count more',
+    'err_template_unavailable' => 'The chosen template is no longer available.',
+    'toast_equipment_created' => 'Device created from template :template (:count interfaces).',
 ];

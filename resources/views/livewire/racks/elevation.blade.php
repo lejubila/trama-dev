@@ -39,6 +39,7 @@
                 <p class="text-xs text-gray-500 dark:text-slate-400 mb-4">{{ __('racks.rack_caption', ['name' => $rack->name, 'u' => $rack->height_units]) }}</p>
 
                 <form wire:submit="saveEquipment" class="space-y-3">
+                    <x-template-picker :options="$templateOptions" :preview="$templatePreview" />
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 dark:text-slate-300">{{ __('racks.label_name') }}</label>
