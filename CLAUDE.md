@@ -242,6 +242,11 @@ Usiamo **stancl/tenancy v3 in modalità single-database con foreign keys**:
 **FASE 8 — Polish** (vedi `docs/PHASE_08_POLISH.md`)
 - Dashboard, ricerca globale, notifiche, dark mode
 
+**FASE 9 — Template dei dispositivi** (vedi `docs/PHASE_09_TEMPLATES.md`)
+- Template globali e per cliente (dispositivo + interfacce), gestiti da admin e tecnico
+- Creazione di dispositivi da template (copia, nessun collegamento successivo)
+- Export/import come pacchetto zip, singolo o multiplo
+
 ## Regole di lavoro per Claude Code
 
 1. **Procedi una fase alla volta**: completa la fase X e fermati per chiedere conferma prima di passare alla X+1.
