@@ -34,6 +34,14 @@ class Index extends Component
     public string $typeFilter = '';
 
     /**
+     * Ids ticked for "export selected". Cleared when the tab changes, so a
+     * selection never mixes globals and tenant templates by accident.
+     *
+     * @var list<int|string>
+     */
+    public array $selected = [];
+
+    /**
      * @return array<int, string>
      */
     protected function rememberedFilters(): array
@@ -49,6 +57,7 @@ class Index extends Component
     public function setScope(string $scope): void
     {
         $this->scope = $scope === self::SCOPE_TENANT ? self::SCOPE_TENANT : self::SCOPE_GLOBAL;
+        $this->selected = [];
         $this->resetPage();
     }
 
@@ -102,6 +111,7 @@ class Index extends Component
         $template = $this->find($id);
         $this->authorize('delete', $template);
         $template->delete();
+        $this->selected = array_values(array_filter($this->selected, fn ($s) => (int) $s !== $id));
         $this->dispatch('toast', type: 'success', message: __('templates.toast_deleted'));
     }
 
@@ -144,6 +154,9 @@ class Index extends Component
             'templates' => $templates,
             'tenant' => $tenant,
             'types' => EquipmentType::cases(),
+            'exportSelectedUrl' => $this->selected !== []
+                ? route('templates.export', ['ids' => array_map('intval', $this->selected)])
+                : null,
         ]);
     }
 }

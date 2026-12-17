@@ -1,5 +1,11 @@
 <div>
     <x-page-header :title="__('templates.title')" :subtitle="__('templates.subtitle')">
+        @can('import', App\Models\EquipmentTemplate::class)
+            <a href="{{ route('templates.import', ['scope' => $scope]) }}" wire:navigate
+               class="inline-flex items-center gap-x-1.5 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {{ __('templates.import') }}
+            </a>
+        @endcan
         @can('create', App\Models\EquipmentTemplate::class)
             @if ($scope === 'global' || $tenant)
                 <a href="{{ route('templates.create', ['scope' => $scope]) }}" wire:navigate
@@ -30,6 +36,14 @@
                 <option value="{{ $t->value }}">{{ $t->label() }}</option>
             @endforeach
         </select>
+        <div class="ml-auto flex items-center gap-3 text-sm">
+            @if ($exportSelectedUrl)
+                <a href="{{ $exportSelectedUrl }}" class="text-indigo-700 hover:underline">{{ trans_choice('templates.export_selected', count($selected), ['count' => count($selected)]) }}</a>
+            @endif
+            @if ($templates->total() > 0)
+                <a href="{{ route('templates.export', ['scope' => $scope]) }}" class="text-indigo-700 hover:underline">{{ __('templates.export_all') }}</a>
+            @endif
+        </div>
     </div>
 
     @if ($scope === 'tenant' && ! $tenant)
@@ -39,6 +53,7 @@
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="w-8 px-4 py-3"></th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('common.name') }}</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('common.type') }}</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ __('templates.col_vendor_model') }}</th>
@@ -51,6 +66,7 @@
                 <tbody class="bg-white divide-y divide-gray-200 text-sm">
                     @forelse ($templates as $template)
                         <tr wire:key="tpl-{{ $template->id }}">
+                            <td class="px-4 py-3"><input type="checkbox" value="{{ $template->id }}" wire:model.live="selected" class="rounded border-gray-300 text-indigo-600" aria-label="{{ __('templates.select_row', ['name' => $template->name]) }}" /></td>
                             <td class="px-4 py-3 font-medium text-gray-900">
                                 <div class="flex items-center gap-2">
                                     @if ($template->icon_path)
@@ -72,6 +88,9 @@
                             <td class="px-4 py-3 text-gray-600">{{ $template->interfaces_count }}</td>
                             <td class="px-4 py-3 text-gray-600">{{ $template->revision }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                                @can('export', $template)
+                                    <a href="{{ route('templates.export', ['ids' => [$template->id]]) }}" class="text-xs text-indigo-600 hover:underline">{{ __('templates.export') }}</a>
+                                @endcan
                                 @can('create', App\Models\EquipmentTemplate::class)
                                     <button wire:click="duplicate({{ $template->id }})" class="text-xs text-indigo-600 hover:underline">{{ __('common.duplicate') }}</button>
                                     @if ($template->isGlobal() && $tenant)
@@ -89,7 +108,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">{{ __('templates.empty') }}</td></tr>
+                        <tr><td colspan="8" class="px-4 py-6 text-center text-gray-500">{{ __('templates.empty') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

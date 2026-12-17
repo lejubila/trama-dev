@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Export\DocumentPdfController;
 use App\Http\Controllers\Export\EquipmentCsvController;
+use App\Http\Controllers\Export\TemplatePackageController;
 use App\Http\Controllers\Export\TenantArchiveController;
 use App\Http\Controllers\GuideFactsController;
 use App\Http\Controllers\GuideOfferController;
@@ -29,6 +30,7 @@ use App\Livewire\Sites\Index as SitesIndex;
 use App\Livewire\Sites\Show as SitesShow;
 use App\Livewire\Tags\Manager as TagsManager;
 use App\Livewire\Templates\Edit as TemplatesEdit;
+use App\Livewire\Templates\Import as TemplatesImport;
 use App\Livewire\Templates\Index as TemplatesIndex;
 use App\Livewire\Tenants\Import as TenantsImport;
 use App\Livewire\Tenants\Index as TenantsIndex;
@@ -114,6 +116,8 @@ Route::middleware(['auth'])->group(function (): void {
     // Equipment templates (global + per tenant)
     Route::get('templates', TemplatesIndex::class)->name('templates.index');
     Route::get('templates/create', TemplatesEdit::class)->name('templates.create');
+    Route::get('templates/import', TemplatesImport::class)->name('templates.import');
+    Route::get('templates/export.zip', TemplatePackageController::class)->name('templates.export');
     Route::get('templates/{template}/edit', TemplatesEdit::class)->name('templates.edit');
 
     // Icons library

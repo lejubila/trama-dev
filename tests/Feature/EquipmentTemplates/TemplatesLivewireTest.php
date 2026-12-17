@@ -229,3 +229,15 @@ it('hides save-as-template from a cliente', function (): void {
         ->call('openSaveAsTemplate')
         ->assertForbidden();
 });
+
+it('builds the export link from the ticked rows and clears it on tab change', function (): void {
+    templatesActor('tecnico');
+    $a = EquipmentTemplate::factory()->create(['name' => 'A']);
+    $b = EquipmentTemplate::factory()->create(['name' => 'B']);
+
+    Livewire::test(TemplatesIndex::class)
+        ->set('selected', [(string) $a->id, (string) $b->id])
+        ->assertSee(e(route('templates.export', ['ids' => [$a->id, $b->id]])), false)
+        ->call('setScope', 'tenant')
+        ->assertSet('selected', []);
+});
