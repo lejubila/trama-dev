@@ -18,6 +18,14 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Versione applicativa (SemVer), letta dal file VERSION nella root così
+    | che un `git pull` in produzione la aggiorni senza toccare il .env.
+    */
+    'version' => is_file(base_path('VERSION'))
+        ? trim((string) file_get_contents(base_path('VERSION')))
+        : 'dev',
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

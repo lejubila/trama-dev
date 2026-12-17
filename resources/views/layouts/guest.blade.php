@@ -33,6 +33,8 @@
             <div @class(["w-full mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg", "sm:max-w-2xl" => $wide ?? false, "sm:max-w-md" => ! ($wide ?? false)])>
                 {{ $slot }}
             </div>
+
+            <p class="mt-4 text-xs text-gray-400" data-testid="app-version">v{{ config('app.version') }}</p>
         </div>
     </body>
 </html>

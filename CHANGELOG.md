@@ -1,7 +1,22 @@
 # Changelog
 
-Tutti i commit di prodotto raggruppati per fase. Le fasi di sviluppo sono
+Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
+prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
+
+## [1.0.0] — 2026-12-17
+
+Prima release numerata. Da qui in avanti la versione segue SemVer: il
+numero sta nel file `VERSION` nella root, è esposto come
+`config('app.version')` e compare in fondo alla sidebar e sotto il form di
+login.
+
+- Patch panel ottici: le porte `keystone` ereditano il media scelto nel
+  form (rame o fibra), quindi anche le porte in fibra hanno la coppia
+  front/rear. Una porta già esistente senza rear, passata a `keystone` in
+  modifica, ottiene la sua rear senza perdere il cavo sul front. Il media
+  resta allineato tra front e rear.
+- Wizard connessioni: da una rear si propongono solo rear dello stesso media.
 
 ## [phase-8] — 2026-05-09 — Polish & finalize
 

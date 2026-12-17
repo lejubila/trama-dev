@@ -123,6 +123,20 @@ docker compose exec app php artisan icons:defaults
 docker compose exec app php artisan icons:defaults --export
 ```
 
+## Versione
+
+La versione segue [SemVer](https://semver.org/lang/it/) ed è scritta nel file
+`VERSION` nella root. L'app la legge da `config('app.version')` e la mostra in
+fondo alla sidebar e sotto il form di login. Per una nuova release:
+
+1. aggiorna `VERSION` (patch per i fix, minor per le funzionalità, major per
+   le modifiche incompatibili);
+2. aggiungi la voce in `CHANGELOG.md`;
+3. fai il commit e crea il tag: `git tag -a vX.Y.Z -m "vX.Y.Z"`.
+
+Se in produzione la configurazione è in cache (`php artisan config:cache`),
+rigenerala dopo il `git pull`, altrimenti resta visibile la versione vecchia.
+
 ## Struttura del progetto
 
 ```

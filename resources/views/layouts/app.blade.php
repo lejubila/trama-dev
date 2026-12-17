@@ -79,6 +79,7 @@
                         </x-nav-section>
                     </nav>
                     <livewire:layout.profile-menu />
+                    <p class="px-4 pb-3 text-[11px] text-gray-400 dark:text-slate-500" data-testid="app-version">v{{ config('app.version') }}</p>
                 </aside>
 
                 <div class="flex-1 min-w-0">
