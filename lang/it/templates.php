@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Template dei dispositivi',
+    'subtitle' => 'Modelli di dispositivo con le loro interfacce, da usare quando crei un nuovo dispositivo.',
+    'new' => 'Nuovo template',
+    'scope_global' => 'Globali',
+    'scope_tenant' => 'Cliente',
+    'scope_global_hint' => 'Template globale: disponibile per tutti i clienti.',
+    'scope_tenant_hint' => 'Template del cliente :name.',
+    'no_tenant' => 'Nessun cliente attivo: selezionane uno per vedere i suoi template.',
+    'search_placeholder' => 'Cerca per nome, produttore o modello…',
+    'empty' => 'Nessun template.',
+    'badge_imported' => 'importato',
+
+    'col_vendor_model' => 'Produttore / modello',
+    'col_units' => 'Altezza',
+    'col_interfaces' => 'Interfacce',
+    'col_revision' => 'Revisione',
+    'col_if_name' => 'Nome',
+    'col_vlan_mode' => 'Modo VLAN',
+    'col_vlan_default' => 'VLAN',
+    'col_vlans_allowed' => 'VLAN ammesse',
+    'col_backed_by' => 'Su porta',
+
+    'copy_suffix' => 'copia',
+    'copy_to_tenant' => 'Copia nel cliente',
+    'copy_to_tenant_title' => 'Crea una copia di questo template nel cliente attivo, per personalizzarla',
+    'copy_to_global' => 'Rendi globale',
+    'copy_to_global_title' => 'Crea una copia globale di questo template, disponibile per tutti i clienti',
+    'delete_confirm' => 'Eliminare il template :name? I dispositivi già creati da questo template non cambiano.',
+
+    'form_new' => 'Nuovo template',
+    'form_edit' => 'Template :name',
+    'section_device' => 'Dispositivo',
+    'label_units' => 'Altezza (U)',
+    'label_mounted' => 'Montato in rack',
+    'label_icon' => 'Icona',
+
+    'add_row' => 'Interfaccia',
+    'bulk_pattern' => 'Nomi (% = numero)',
+    'bulk_start' => 'Da',
+    'bulk_quantity' => 'Quante',
+    'bulk_add' => 'Aggiungi in blocco',
+    'bulk_preview' => 'Anteprima',
+    'move_up' => 'Sposta su',
+    'move_down' => 'Sposta giù',
+    'no_rows' => 'Nessuna interfaccia: aggiungine una o usa l\'aggiunta in blocco.',
+    'passthrough_hint' => 'Le porte keystone avranno automaticamente il lato front e il lato rear quando crei il dispositivo.',
+
+    'err_bulk_pattern' => 'Indica lo schema dei nomi, ad esempio Gi0/%.',
+    'err_name_taken' => 'Esiste già un template con questo nome.',
+    'err_too_many_rows' => 'Un template può avere al massimo :max interfacce.',
+
+    'save_as_template' => 'Salva come template',
+    'save_as_title' => 'Salva come template',
+    'save_as_hint' => 'Vengono salvati tipo, produttore, modello, altezza, icona e interfacce. Numero di serie, IP, MAC e posizione non vengono salvati.',
+    'save_as_scope' => 'Dove salvarlo',
+    'save_as_scope_tenant' => 'Solo per questo cliente',
+    'save_as_scope_global' => 'Globale (tutti i clienti)',
+
+    'toast_saved' => 'Template :name salvato.',
+    'toast_deleted' => 'Template eliminato.',
+    'toast_duplicated' => 'Template duplicato: :name.',
+    'toast_copied_tenant' => 'Template copiato nel cliente: :name.',
+    'toast_copied_global' => 'Template copiato tra i globali: :name.',
+    'toast_created_from_equipment' => 'Template :name creato dal dispositivo.',
+];

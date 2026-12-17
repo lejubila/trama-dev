@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Equipment;
 
 use App\Actions\Interfaces\CreateKeystonePair;
+use App\Actions\Templates\CreateTemplateFromEquipment;
 use App\Enums\ConnectionStatus;
 use App\Enums\EquipmentType;
 use App\Enums\InterfaceMedia;
@@ -14,9 +15,12 @@ use App\Enums\InterfaceStatus;
 use App\Enums\InterfaceType;
 use App\Enums\InterfaceVlanMode;
 use App\Livewire\Concerns\NotifiesGuide;
+use App\Livewire\Templates\Index as TemplatesIndex;
 use App\Models\Connection;
 use App\Models\Equipment;
+use App\Models\EquipmentTemplate;
 use App\Models\NetworkInterface;
+use App\Services\Templates\TemplateNaming;
 use App\Support\BulkNames;
 use App\Support\VlanList;
 use App\Validation\TenantExists;
@@ -40,6 +44,13 @@ class Show extends Component
 
     // Interface form state
     public bool $showIfForm = false;
+
+    public bool $showSaveAsTemplate = false;
+
+    public string $templateName = '';
+
+    /** 'tenant' or 'global' (see Templates\Index scopes). */
+    public string $templateScope = 'tenant';
 
     public ?int $editingIfId = null;
 
@@ -558,6 +569,45 @@ class Show extends Component
     public function formatVlanRanges(?array $vlans): string
     {
         return VlanList::format($vlans);
+    }
+
+    public function openSaveAsTemplate(): void
+    {
+        $this->authorize('view', $this->equipment);
+        $this->authorize('create', EquipmentTemplate::class);
+
+        $this->templateName = app(TemplateNaming::class)->available(
+            trim(($this->equipment->vendor ?? '').' '.($this->equipment->model ?? '')) ?: $this->equipment->name,
+            (int) $this->equipment->tenant_id,
+        );
+        $this->templateScope = TemplatesIndex::SCOPE_TENANT;
+        $this->resetErrorBag(['templateName', 'templateScope']);
+        $this->showSaveAsTemplate = true;
+    }
+
+    public function saveAsTemplate(): void
+    {
+        $this->authorize('view', $this->equipment);
+        $this->authorize('create', EquipmentTemplate::class);
+
+        $this->validate([
+            'templateName' => 'required|string|max:120',
+            'templateScope' => 'required|in:'.TemplatesIndex::SCOPE_TENANT.','.TemplatesIndex::SCOPE_GLOBAL,
+        ]);
+
+        $tenantId = $this->templateScope === TemplatesIndex::SCOPE_GLOBAL ? null : (int) $this->equipment->tenant_id;
+        $name = trim($this->templateName);
+        if (app(TemplateNaming::class)->isTaken($name, $tenantId)) {
+            $this->addError('templateName', __('templates.err_name_taken'));
+
+            return;
+        }
+
+        $template = app(CreateTemplateFromEquipment::class)->execute($this->equipment, $name, $tenantId, auth()->id());
+
+        $this->showSaveAsTemplate = false;
+        $this->dispatch('toast', type: 'success', message: __('templates.toast_created_from_equipment', ['name' => $template->name]));
+        $this->redirectRoute('templates.edit', ['template' => $template], navigate: true);
     }
 
     public function render(): View

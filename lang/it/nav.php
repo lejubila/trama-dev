@@ -19,6 +19,7 @@ return [
     'tenants' => 'Clienti',
     'users' => 'Utenti',
     'tags' => 'Tag',
+    'templates' => 'Template',
     'icons' => 'Icone',
     'imports' => 'Import',
     'audit' => 'Audit',

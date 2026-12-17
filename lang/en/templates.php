@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Device templates',
+    'subtitle' => 'Device models with their interfaces, to use when you create a new device.',
+    'new' => 'New template',
+    'scope_global' => 'Global',
+    'scope_tenant' => 'Customer',
+    'scope_global_hint' => 'Global template: available to every customer.',
+    'scope_tenant_hint' => 'Template of customer :name.',
+    'no_tenant' => 'No active customer: select one to see its templates.',
+    'search_placeholder' => 'Search by name, vendor or model…',
+    'empty' => 'No templates.',
+    'badge_imported' => 'imported',
+
+    'col_vendor_model' => 'Vendor / model',
+    'col_units' => 'Height',
+    'col_interfaces' => 'Interfaces',
+    'col_revision' => 'Revision',
+    'col_if_name' => 'Name',
+    'col_vlan_mode' => 'VLAN mode',
+    'col_vlan_default' => 'VLAN',
+    'col_vlans_allowed' => 'Allowed VLANs',
+    'col_backed_by' => 'On port',
+
+    'copy_suffix' => 'copy',
+    'copy_to_tenant' => 'Copy to customer',
+    'copy_to_tenant_title' => 'Create a copy of this template in the active customer, to customise it',
+    'copy_to_global' => 'Make global',
+    'copy_to_global_title' => 'Create a global copy of this template, available to every customer',
+    'delete_confirm' => 'Delete template :name? Devices already created from it are not changed.',
+
+    'form_new' => 'New template',
+    'form_edit' => 'Template :name',
+    'section_device' => 'Device',
+    'label_units' => 'Height (U)',
+    'label_mounted' => 'Rack mounted',
+    'label_icon' => 'Icon',
+
+    'add_row' => 'Interface',
+    'bulk_pattern' => 'Names (% = number)',
+    'bulk_start' => 'From',
+    'bulk_quantity' => 'How many',
+    'bulk_add' => 'Add in bulk',
+    'bulk_preview' => 'Preview',
+    'move_up' => 'Move up',
+    'move_down' => 'Move down',
+    'no_rows' => 'No interfaces: add one or use bulk add.',
+    'passthrough_hint' => 'Keystone ports get their front and rear side automatically when you create the device.',
+
+    'err_bulk_pattern' => 'Enter the naming pattern, for example Gi0/%.',
+    'err_name_taken' => 'A template with this name already exists.',
+    'err_too_many_rows' => 'A template can have at most :max interfaces.',
+
+    'save_as_template' => 'Save as template',
+    'save_as_title' => 'Save as template',
+    'save_as_hint' => 'Type, vendor, model, height, icon and interfaces are saved. Serial number, IP, MAC and position are not.',
+    'save_as_scope' => 'Where to save it',
+    'save_as_scope_tenant' => 'This customer only',
+    'save_as_scope_global' => 'Global (every customer)',
+
+    'toast_saved' => 'Template :name saved.',
+    'toast_deleted' => 'Template deleted.',
+    'toast_duplicated' => 'Template duplicated: :name.',
+    'toast_copied_tenant' => 'Template copied to the customer: :name.',
+    'toast_copied_global' => 'Template copied to the globals: :name.',
+    'toast_created_from_equipment' => 'Template :name created from the device.',
+];

@@ -28,6 +28,8 @@ use App\Livewire\Settings\ApiTokens as SettingsApiTokens;
 use App\Livewire\Sites\Index as SitesIndex;
 use App\Livewire\Sites\Show as SitesShow;
 use App\Livewire\Tags\Manager as TagsManager;
+use App\Livewire\Templates\Edit as TemplatesEdit;
+use App\Livewire\Templates\Index as TemplatesIndex;
 use App\Livewire\Tenants\Import as TenantsImport;
 use App\Livewire\Tenants\Index as TenantsIndex;
 use App\Livewire\Tenants\Manage as TenantsManage;
@@ -108,6 +110,11 @@ Route::middleware(['auth'])->group(function (): void {
 
     // Tags
     Route::get('tags', TagsManager::class)->name('tags.index');
+
+    // Equipment templates (global + per tenant)
+    Route::get('templates', TemplatesIndex::class)->name('templates.index');
+    Route::get('templates/create', TemplatesEdit::class)->name('templates.create');
+    Route::get('templates/{template}/edit', TemplatesEdit::class)->name('templates.edit');
 
     // Icons library
     Route::get('icons', IconsIndex::class)->name('icons.index');

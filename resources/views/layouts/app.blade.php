@@ -66,6 +66,9 @@
                                 <x-nav-item :href="route('users.index')" :active="request()->routeIs('users.*')" icon="cpu">{{ __('nav.users') }}</x-nav-item>
                             @endcan
                             <x-nav-item :href="route('tags.index')" :active="request()->routeIs('tags.*')" icon="tag">{{ __('nav.tags') }}</x-nav-item>
+                            @can('viewAny', App\Models\EquipmentTemplate::class)
+                                <x-nav-item :href="route('templates.index')" :active="request()->routeIs('templates.*')" icon="server-stack">{{ __('nav.templates') }}</x-nav-item>
+                            @endcan
                             @can('viewAny', App\Models\DeviceIcon::class)
                                 <x-nav-item :href="route('icons.index')" :active="request()->routeIs('icons.*')" icon="cpu">{{ __('nav.icons') }}</x-nav-item>
                             @endcan

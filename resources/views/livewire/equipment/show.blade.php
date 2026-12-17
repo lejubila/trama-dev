@@ -4,7 +4,36 @@
         @can('update', $equipment)
             <a href="{{ route('equipment.index', ['edit' => $equipment->id]) }}" wire:navigate class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('common.edit_link') }}</a>
         @endcan
+        @can('create', App\Models\EquipmentTemplate::class)
+            <button type="button" wire:click="openSaveAsTemplate" class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('templates.save_as_template') }}</button>
+        @endcan
     </x-page-header>
+
+    @if ($showSaveAsTemplate)
+        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+            <div class="bg-white rounded-md shadow-lg w-full max-w-md p-6">
+                <h2 class="text-lg font-semibold mb-2">{{ __('templates.save_as_title') }}</h2>
+                <p class="text-xs text-gray-500 mb-4">{{ __('templates.save_as_hint') }}</p>
+                <form wire:submit="saveAsTemplate" class="space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">{{ __('common.name') }}</label>
+                        <input type="text" wire:model="templateName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm focus:border-indigo-500 focus:ring-indigo-500" />
+                        @error('templateName')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <fieldset>
+                        <legend class="block text-sm font-medium text-gray-700">{{ __('templates.save_as_scope') }}</legend>
+                        <label class="mt-1 flex items-center gap-2 text-sm"><input type="radio" wire:model="templateScope" value="tenant" class="text-indigo-600" /> {{ __('templates.save_as_scope_tenant') }}</label>
+                        <label class="mt-1 flex items-center gap-2 text-sm"><input type="radio" wire:model="templateScope" value="global" class="text-indigo-600" /> {{ __('templates.save_as_scope_global') }}</label>
+                        @error('templateScope')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </fieldset>
+                    <div class="flex justify-end gap-x-2 pt-2">
+                        <button type="button" wire:click="$set('showSaveAsTemplate', false)" class="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-md">{{ __('common.cancel') }}</button>
+                        <button type="submit" class="px-3 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700">{{ __('common.save') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 
     <div class="border-b border-gray-200 mb-6">
         <nav class="flex gap-x-4 text-sm">
