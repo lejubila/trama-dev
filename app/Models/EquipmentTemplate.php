@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\EquipmentType;
 use App\Models\Concerns\TenantAuditable;
+use App\Services\Templates\TemplateIconStore;
 use App\Support\Tenancy\TenantContext;
 use Database\Factories\EquipmentTemplateFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -83,6 +84,11 @@ class EquipmentTemplate extends Model implements AuditableContract
             if (blank($template->uuid)) {
                 $template->uuid = (string) Str::uuid();
             }
+        });
+
+        // Every template owns its icon file (copies duplicate it).
+        static::deleted(function (EquipmentTemplate $template): void {
+            app(TemplateIconStore::class)->delete($template->icon_path);
         });
 
         // Any change to the template's own data is a new revision, so an

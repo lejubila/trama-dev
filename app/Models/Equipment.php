@@ -26,6 +26,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property string $name
  * @property EquipmentType|null $type
  * @property int|null $template_id
+ * @property array<string, mixed>|null $custom_fields
  * @property EquipmentStatus|null $status
  * @property bool $mounted
  * @property bool $locked
