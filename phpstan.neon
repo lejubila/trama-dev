@@ -54,11 +54,6 @@ parameters:
             identifier: argument.templateType
             paths:
                 - tests/*
-        # Stock Breeze scaffolding — User does not implement MustVerifyEmail in
-        # FASE 1; we'll address email verification properly when we wire it.
-        -
-            message: '#Parameter \#1 \$user of class Illuminate\\Auth\\Events\\Verified constructor expects#'
-            path: app/Http/Controllers/Auth/VerifyEmailController.php
 
     excludePaths:
         - vendor/*
