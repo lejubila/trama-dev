@@ -252,7 +252,15 @@ class Show extends Component
             $if = NetworkInterface::query()->findOrFail($this->editingIfId);
             $this->authorize('update', $if);
             $payload = array_merge($this->basePayload(), ['name' => $this->ifName]);
-            $if->update($payload);
+            DB::transaction(function () use ($if, $payload): void {
+                $if->update($payload);
+                // A port created with another type (e.g. `fiber`) and later
+                // switched to keystone gets its rear half here, so the user
+                // can fix it from the UI without deleting the cabled front.
+                if ($this->shouldCreateAsKeystonePair() && $if->paired_interface_id === null) {
+                    app(CreateKeystonePair::class)->pairExisting($if);
+                }
+            });
             $this->dispatch('toast', type: 'success', message: __('equipment.toast_if_updated'));
             $this->showIfForm = false;
 
@@ -264,6 +272,7 @@ class Show extends Component
         if ($this->shouldCreateAsKeystonePair()) {
             [$created] = app(CreateKeystonePair::class)->execute($this->equipment, [
                 'name' => $this->ifName,
+                'media' => $this->ifMedia,
                 'connector' => $this->ifConnector !== '' ? $this->ifConnector : null,
                 'description' => $this->ifDescription !== '' ? $this->ifDescription : null,
                 'status' => $this->ifStatus,
@@ -314,6 +323,7 @@ class Show extends Component
                 foreach ($names as $name) {
                     $action->execute($this->equipment, [
                         'name' => $name,
+                        'media' => $this->ifMedia,
                         'connector' => $this->ifConnector !== '' ? $this->ifConnector : null,
                         'description' => $this->ifDescription !== '' ? $this->ifDescription : null,
                         'status' => $this->ifStatus,

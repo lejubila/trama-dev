@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Interfaces;
 
 use App\Enums\EquipmentType;
+use App\Enums\InterfaceMedia;
 use App\Enums\InterfaceSide;
 use App\Enums\InterfaceType;
 use App\Models\Equipment;
@@ -22,6 +23,7 @@ use InvalidArgumentException;
  * @phpstan-type Payload array{
  *   name: string,
  *   index?: int|null,
+ *   media?: InterfaceMedia|string|null,
  *   connector?: string|null,
  *   description?: string|null,
  *   status?: string|null,
@@ -35,10 +37,7 @@ class CreateKeystonePair
      */
     public function execute(Equipment $equipment, array $payload): array
     {
-        $type = $equipment->type;
-        if (! in_array($type, [EquipmentType::PatchPanel, EquipmentType::WallOutlet], true)) {
-            throw new InvalidArgumentException('Keystone pairs can only be created on patch panels or wall outlets.');
-        }
+        $this->assertPassthrough($equipment);
 
         $name = trim((string) ($payload['name'] ?? ''));
         if ($name === '') {
@@ -50,7 +49,7 @@ class CreateKeystonePair
             'name' => $name,
             'type' => InterfaceType::Keystone,
             'index' => $payload['index'] ?? 0,
-            'media' => 'copper',
+            'media' => $this->media($payload['media'] ?? null),
             'connector' => $payload['connector'] ?? null,
             'status' => $payload['status'] ?? 'unknown',
             'poe' => 'none',
@@ -66,5 +65,69 @@ class CreateKeystonePair
 
             return [$front->refresh(), $rear->refresh()];
         });
+    }
+
+    /**
+     * Turns an existing, unpaired port of a patch panel / wall outlet into the
+     * front half of a keystone pair and creates its rear sibling. Used when a
+     * port was first created with another type (e.g. `fiber`): converting it
+     * in place keeps any cable already plugged into the front.
+     */
+    public function pairExisting(NetworkInterface $front): NetworkInterface
+    {
+        $equipment = $front->equipment;
+        if ($equipment === null) {
+            throw new InvalidArgumentException('Interface has no equipment.');
+        }
+        $this->assertPassthrough($equipment);
+
+        if ($front->paired_interface_id !== null) {
+            throw new InvalidArgumentException('Interface is already paired.');
+        }
+
+        return DB::transaction(function () use ($front): NetworkInterface {
+            $front->update([
+                'type' => InterfaceType::Keystone,
+                'side' => InterfaceSide::Front,
+            ]);
+
+            $rear = NetworkInterface::create([
+                'equipment_id' => $front->equipment_id,
+                'name' => $front->name,
+                'type' => InterfaceType::Keystone,
+                'index' => $front->index ?? 0,
+                'media' => $front->media ?? InterfaceMedia::Copper,
+                'connector' => $front->connector,
+                'status' => $front->status ?? 'unknown',
+                'poe' => 'none',
+                'description' => $front->description,
+                'side' => InterfaceSide::Rear,
+                'paired_interface_id' => $front->getKey(),
+            ]);
+
+            $front->update(['paired_interface_id' => $rear->getKey()]);
+
+            return $rear;
+        });
+    }
+
+    private function assertPassthrough(Equipment $equipment): void
+    {
+        if (! in_array($equipment->type, [EquipmentType::PatchPanel, EquipmentType::WallOutlet], true)) {
+            throw new InvalidArgumentException('Keystone pairs can only be created on patch panels or wall outlets.');
+        }
+    }
+
+    /**
+     * Copper stays the default (RJ45 keystones are the common case); fiber
+     * panels/cassettes pass `fiber` so both halves match the media of the
+     * cables plugged into them. Wireless/virtual make no sense on a passive
+     * port and fall back to copper.
+     */
+    private function media(InterfaceMedia|string|null $media): InterfaceMedia
+    {
+        $media = is_string($media) ? InterfaceMedia::tryFrom($media) : $media;
+
+        return $media === InterfaceMedia::Fiber ? InterfaceMedia::Fiber : InterfaceMedia::Copper;
     }
 }

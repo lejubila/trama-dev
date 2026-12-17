@@ -58,7 +58,7 @@ class NetworkInterfacePairObserver
 
         // Only mirror cosmetic attributes that should always match between
         // sides; connection-state fields (mac/ip) and side itself stay local.
-        $mirrored = ['name', 'index', 'connector', 'description'];
+        $mirrored = ['name', 'index', 'media', 'connector', 'description'];
         $changed = array_intersect($mirrored, array_keys($interface->getChanges()));
         if ($changed === []) {
             return;

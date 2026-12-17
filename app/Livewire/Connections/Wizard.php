@@ -235,9 +235,11 @@ class Wizard extends Component
     /**
      * Returns the predicate used to filter the step-2 destination list given
      * the origin interface. Rules:
-     *  - origin rear on a patch panel: only rear destinations AND proximity
+     *  - origin rear on a patch panel: only rear destinations of the same
+     *    media AND proximity
      *    (same rack, or unracked same locale).
-     *  - origin rear elsewhere (wall outlet): only rear, ignoring proximity
+     *  - origin rear elsewhere (wall outlet): only rear of the same media,
+     *    ignoring proximity
      *    (passive endpoints are physically pinned to one location, dorsali
      *    don't make sense from them).
      *  - origin non-rear: exclude rear, require same media, apply proximity.
@@ -248,14 +250,19 @@ class Wizard extends Component
         $fromRack = $fromEq?->rack_id;
         $fromRoom = $fromEq?->locationRoomId();
 
+        $fromMedia = $from->media;
+
         if ($from->isRear()) {
+            // Una dorsale collega rear dello stesso media: fibra con fibra,
+            // rame con rame.
+            $sameMedia = fn (NetworkInterface $if): bool => $fromMedia === null || $if->media === $fromMedia;
             $applyProximity = $fromEq?->type === EquipmentType::PatchPanel;
             if (! $applyProximity) {
-                return fn (NetworkInterface $if): bool => $if->isRear();
+                return fn (NetworkInterface $if): bool => $if->isRear() && $sameMedia($if);
             }
 
-            return function (NetworkInterface $if) use ($fromRack, $fromRoom): bool {
-                if (! $if->isRear()) {
+            return function (NetworkInterface $if) use ($fromRack, $fromRoom, $sameMedia): bool {
+                if (! $if->isRear() || ! $sameMedia($if)) {
                     return false;
                 }
                 $eq = $if->equipment;
@@ -270,8 +277,6 @@ class Wizard extends Component
                 return $sameRack || $sameRoom;
             };
         }
-
-        $fromMedia = $from->media;
 
         return function (NetworkInterface $if) use ($fromRack, $fromRoom, $fromMedia): bool {
             if ($if->isRear()) {

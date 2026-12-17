@@ -208,6 +208,26 @@ it('filters step-2 to only rear interfaces when origin is rear (same rack)', fun
     expect($visible)->not->toContain($copperA->getKey());
 });
 
+it('only offers rear destinations of the same media to a rear origin', function (): void {
+    [, , , , $rack] = setupConnectionsScene('admin');
+
+    $fo1 = Equipment::factory()->create(['type' => EquipmentType::PatchPanel, 'name' => 'FO1', 'rack_id' => $rack->getKey()]);
+    $fo2 = Equipment::factory()->create(['type' => EquipmentType::PatchPanel, 'name' => 'FO2', 'rack_id' => $rack->getKey()]);
+    $cu = Equipment::factory()->create(['type' => EquipmentType::PatchPanel, 'name' => 'CU', 'rack_id' => $rack->getKey()]);
+    [, $fo1Rear] = app(CreateKeystonePair::class)->execute($fo1, ['name' => 'p1', 'media' => 'fiber']);
+    [, $fo2Rear] = app(CreateKeystonePair::class)->execute($fo2, ['name' => 'p1', 'media' => 'fiber']);
+    [, $cuRear] = app(CreateKeystonePair::class)->execute($cu, ['name' => 'p1']);
+
+    $visible = Livewire::test(Wizard::class)
+        ->set('fromInterfaceId', $fo1Rear->getKey())
+        ->viewData('equipmentStep2')
+        ->flatMap(fn ($eq) => $eq->interfaces->pluck('id'))
+        ->all();
+
+    expect($visible)->toContain($fo2Rear->getKey());
+    expect($visible)->not->toContain($cuRear->getKey());
+});
+
 it('applies proximity to rear origins on a patch panel', function (): void {
     [$tenant, $user, , , $rack, $room] = setupConnectionsScene('admin');
 
