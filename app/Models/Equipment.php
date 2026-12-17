@@ -25,6 +25,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property int|null $rack_id
  * @property string $name
  * @property EquipmentType|null $type
+ * @property int|null $template_id
  * @property EquipmentStatus|null $status
  * @property bool $mounted
  * @property bool $locked
@@ -47,6 +48,7 @@ class Equipment extends Model implements AuditableContract
         'position_y',
         'name',
         'type',
+        'template_id',
         'vendor',
         'model',
         'serial',
@@ -80,6 +82,16 @@ class Equipment extends Model implements AuditableContract
             'position_u_start' => 'integer',
             'position_u_height' => 'integer',
         ];
+    }
+
+    /**
+     * Template this device was created from (copy, not a live link).
+     *
+     * @return BelongsTo<EquipmentTemplate, $this>
+     */
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(EquipmentTemplate::class, 'template_id');
     }
 
     /**
