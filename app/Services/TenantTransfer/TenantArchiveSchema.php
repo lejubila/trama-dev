@@ -24,8 +24,11 @@ final class TenantArchiveSchema
     /**
      * Never copied verbatim: ids are remapped, tenant is the new one, users
      * don't travel between installations and soft-deleted rows aren't exported.
+     * `equipment.template_id` points to a template that may be global or live
+     * in another installation, and templates aren't part of the archive yet:
+     * a copied id would dangle or link the wrong template, so it is dropped.
      */
-    public const SKIPPED_COLUMNS = ['id', 'tenant_id', 'deleted_at', 'created_by'];
+    public const SKIPPED_COLUMNS = ['id', 'tenant_id', 'deleted_at', 'created_by', 'template_id'];
 
     /**
      * Polymorphic taggables are stored by section name, never by class name,

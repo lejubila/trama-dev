@@ -10,6 +10,7 @@ use App\Models\Connection;
 use App\Models\DeviceIcon;
 use App\Models\Document;
 use App\Models\Equipment;
+use App\Models\EquipmentTemplate;
 use App\Models\LinkGroup;
 use App\Models\NetworkInterface;
 use App\Models\Rack;
@@ -375,4 +376,32 @@ it('rolls back everything when the archive has a dangling reference', function (
     expect(Tenant::query()->count())->toBe($tenantsBefore)
         ->and(count(Storage::disk('public')->allFiles()))->toBe($filesBefore)
         ->and(TenantContext::id())->toBe($s['tenant']->getKey());
+});
+
+it('drops equipment.template_id on export and on import', function (): void {
+    $s = buildFullTenant();
+    $template = EquipmentTemplate::factory()->create();
+    Equipment::query()->where('name', 'PP-1')->update(['template_id' => $template->getKey()]);
+
+    $zip = app(TenantArchiveExporter::class)->export($s['tenant']);
+
+    $za = new ZipArchive;
+    $za->open($zip);
+    $data = json_decode((string) $za->getFromName('data.json'), true);
+    foreach ($data['equipment'] as $row) {
+        expect($row)->not->toHaveKey('template_id');
+    }
+
+    // An archive edited by hand still can't smuggle a template link in.
+    $data['equipment'][0]['template_id'] = $template->getKey();
+    $za->addFromString('data.json', json_encode($data));
+    $za->close();
+
+    $new = app(TenantArchiveImporter::class)->import(
+        app(TenantArchiveReader::class)->read($zip),
+        $s['user'],
+        ['name' => 'Acme copia', 'slug' => 'acme-copia', 'domain' => null],
+    );
+
+    expect(DB::table('equipment')->where('tenant_id', $new->getKey())->whereNotNull('template_id')->count())->toBe(0);
 });
