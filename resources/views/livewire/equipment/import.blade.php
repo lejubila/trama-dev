@@ -72,7 +72,7 @@
                     </div>
 
                     @if (count($summary['errors']) > 0)
-                        <div class="border border-red-200 rounded-md overflow-hidden">
+                        <div class="border border-red-200 rounded-md overflow-x-auto">
                             <table class="min-w-full text-xs">
                                 <thead class="bg-red-50 text-red-900">
                                     <tr>

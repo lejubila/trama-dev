@@ -15,7 +15,7 @@
     </x-page-header>
 
     <h2 class="text-base font-semibold text-gray-900 mb-2">{{ __('vpn.remote_heading') }}</h2>
-    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden mb-8">
+    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto mb-8">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>
@@ -58,7 +58,7 @@
     </div>
 
     <h2 class="text-base font-semibold text-gray-900 mb-2">{{ __('vpn.site_heading') }}</h2>
-    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>

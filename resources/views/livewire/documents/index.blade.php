@@ -38,7 +38,7 @@
             @endcan
         </div>
     @else
-        <div class="bg-white shadow ring-1 ring-black/5 rounded-md overflow-hidden">
+        <div class="bg-white shadow ring-1 ring-black/5 rounded-md overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>

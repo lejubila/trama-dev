@@ -27,7 +27,7 @@
             @endforeach
         </select>
 
-        <select wire:model.live="roomFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="roomFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_rooms') }}</option>
             @foreach ($rooms as $r)
                 <option value="{{ $r->id }}">{{ $r->name }}@if ($siteId === 0 && $r->site) ({{ $r->site->name }})@endif</option>
@@ -42,7 +42,7 @@
             <option value="grid">{{ __('topology.layout_grid') }}</option>
         </select>
 
-        <select wire:model.live="statusFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="statusFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('common.all_statuses') }}</option>
             @foreach ($statuses as $s)
                 <option value="{{ $s->value }}">{{ $s->label() }}</option>

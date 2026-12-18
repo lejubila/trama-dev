@@ -30,7 +30,7 @@
         </div>
         <input type="text" wire:model.live.debounce.300ms="search" placeholder="{{ __('templates.search_placeholder') }}"
                class="block w-64 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
-        <select wire:model.live="typeFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="typeFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('common.all_types') }}</option>
             @foreach ($types as $t)
                 <option value="{{ $t->value }}">{{ $t->label() }}</option>
@@ -49,7 +49,7 @@
     @if ($scope === 'tenant' && ! $tenant)
         <p class="text-sm italic text-gray-500">{{ __('templates.no_tenant') }}</p>
     @else
-        <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+        <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>

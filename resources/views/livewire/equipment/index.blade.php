@@ -11,7 +11,7 @@
 
     <div class="flex flex-wrap gap-3 mb-4 items-center">
         <input type="text" wire:model.live.debounce.300ms="search" placeholder="{{ __('equipment.search_placeholder') }}" class="rounded-md border-gray-300 shadow-sm text-sm w-64" />
-        <select wire:model.live="typeFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="typeFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('common.all_types') }}</option>
             @foreach (\App\Enums\EquipmentType::groupedCases() as $group => $items)
                 <optgroup label="{{ $group }}">
@@ -21,31 +21,31 @@
                 </optgroup>
             @endforeach
         </select>
-        <select wire:model.live="siteFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="siteFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_sites') }}</option>
             @foreach ($sites as $s)
                 <option value="{{ $s->id }}">{{ $s->name }}@if (filled($s->address)) — {{ $s->address }}@endif</option>
             @endforeach
         </select>
-        <select wire:model.live="roomFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="roomFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_rooms') }}</option>
             @foreach ($filterRooms as $r)
                 <option value="{{ $r->id }}">{{ $r->name }}@if ($r->site) ({{ $r->site->name }})@endif</option>
             @endforeach
         </select>
-        <select wire:model.live="rackFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="rackFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_racks') }}</option>
             @foreach ($filterRacks as $r)
                 <option value="{{ $r->id }}">{{ $r->name }}</option>
             @endforeach
         </select>
-        <select wire:model.live="statusFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="statusFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('common.all_statuses') }}</option>
             @foreach ($statuses as $s)
                 <option value="{{ $s->value }}">{{ $s->label() }}</option>
             @endforeach
         </select>
-        <select wire:model.live="tagFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="tagFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_tags') }}</option>
             @foreach ($allTags as $tag)
                 <option value="{{ $tag->id }}">{{ $tag->name }}</option>
@@ -56,7 +56,7 @@
         @endif
     </div>
 
-    <div data-guide="equipment.list" class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+    <div data-guide="equipment.list" class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>

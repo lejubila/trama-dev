@@ -20,7 +20,7 @@
             placeholder="{{ __('wifi.search_placeholder') }}"
             class="block w-64 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
         />
-        <select wire:model.live="siteFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="siteFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('wifi.filter_all_sites') }}</option>
             @foreach ($sites as $s)
                 <option value="{{ $s->id }}">{{ $s->name }}@if (filled($s->address)) — {{ $s->address }}@endif</option>
@@ -31,7 +31,7 @@
         @endif
     </div>
 
-    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>

@@ -2,13 +2,13 @@
     <x-page-header :title="__('audit.title')" :subtitle="__('audit.subtitle')" />
 
     <div class="flex flex-wrap gap-3 mb-4">
-        <select wire:model.live="modelFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="modelFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('audit.all_models') }}</option>
             @foreach ($modelTypes as $value => $label)
                 <option value="{{ $value }}">{{ $label }}</option>
             @endforeach
         </select>
-        <select wire:model.live="eventFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="eventFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('audit.all_events') }}</option>
             @foreach ($events as $e)
                 <option value="{{ $e }}">{{ $e }}</option>
@@ -16,7 +16,7 @@
         </select>
     </div>
 
-    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>

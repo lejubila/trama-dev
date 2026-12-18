@@ -19,7 +19,7 @@
         </div>
         <div>
             <label class="block text-xs text-gray-500 dark:text-slate-400 mb-1">{{ __('common.site') }}</label>
-            <select wire:model.live="siteFilter" class="rounded-md border-gray-300 dark:bg-slate-900 dark:border-slate-600 shadow-sm text-sm">
+            <select wire:model.live="siteFilter" class="max-w-full rounded-md border-gray-300 dark:bg-slate-900 dark:border-slate-600 shadow-sm text-sm">
                 <option value="0">{{ __('common.all_female') }}</option>
                 @foreach ($sites as $s)
                     <option value="{{ $s->id }}">{{ $s->name }}@if (filled($s->address)) — {{ $s->address }}@endif</option>

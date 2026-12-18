@@ -9,20 +9,20 @@
 
     <div class="flex flex-wrap gap-3 mb-4 items-center">
         <input type="text" wire:model.live.debounce.300ms="search" placeholder="{{ __('connections.search_placeholder') }}" class="rounded-md border-gray-300 shadow-sm text-sm w-64" />
-        <select wire:model.live="equipmentFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="equipmentFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('connections.all_devices') }}</option>
             @foreach ($equipmentList as $eq)
                 <option value="{{ $eq->id }}">{{ $eq->name }}</option>
             @endforeach
         </select>
         <input type="text" wire:model.live.debounce.300ms="portFilter" placeholder="{{ __('connections.port_placeholder') }}" class="rounded-md border-gray-300 shadow-sm text-sm w-56 font-mono" />
-        <select wire:model.live="statusFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="statusFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="">{{ __('common.all_statuses') }}</option>
             @foreach ($statuses as $s)
                 <option value="{{ $s->value }}">{{ $s->value }}</option>
             @endforeach
         </select>
-        <select wire:model.live="tagFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="tagFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_tags') }}</option>
             @foreach ($allTags as $tag)
                 <option value="{{ $tag->id }}">{{ $tag->name }}</option>
@@ -33,7 +33,7 @@
         @endif
     </div>
 
-    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+    <div class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>

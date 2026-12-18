@@ -9,7 +9,7 @@
 
     <div class="flex flex-wrap gap-3 mb-4">
         <input type="text" wire:model.live.debounce.300ms="search" placeholder="{{ __('racks.search_placeholder') }}" class="rounded-md border-gray-300 shadow-sm text-sm w-64" />
-        <select wire:model.live="roomFilter" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="roomFilter" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('racks.all_rooms') }}</option>
             @foreach ($rooms as $room)
                 <option value="{{ $room->id }}">{{ $room->name }} — {{ $room->site->name }}</option>
@@ -17,7 +17,7 @@
         </select>
     </div>
 
-    <div data-guide="racks.list" class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden">
+    <div data-guide="racks.list" class="bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>
