@@ -24,6 +24,7 @@ monitoraggio, strumenti di provisioning o assistenti AI.
   - [Locali](#locali)
   - [Rack](#rack)
   - [Apparati](#apparati)
+  - [Template degli apparati](#template-degli-apparati)
   - [Interfacce](#interfacce)
   - [Connessioni](#connessioni)
   - [Topologia](#topologia)
@@ -78,7 +79,7 @@ necessario riceve `403` con il permesso mancante:
 | `sites` | ✓ | ✓ | ✓ | ✓ | `/sites` |
 | `rooms` | ✓ | ✓ | ✓ | ✓ | `/sites/{site}/rooms` |
 | `racks` | ✓ | ✓ | ✓ | ✓ | `/rooms/{room}/racks`, `/racks/{rack}` |
-| `equipment` | ✓ | ✓ | ✓ | ✓ | `/equipment` |
+| `equipment` | ✓ | ✓ | ✓ | ✓ | `/equipment`, `GET /equipment-templates` |
 | `interfaces` | ✓ | ✓ | ✓ | ✓ | `/equipment/{id}/interfaces`, `/interfaces/{id}` |
 | `connections` | ✓ | ✓ | ✓ | ✓ | `/connections` |
 | `topology` | ✓ | | | | `GET /topology` |
@@ -247,7 +248,8 @@ hypervisor), `status`, `per_page`.
 | Campo | Tipo | Note |
 |---|---|---|
 | `name`\* | string ≤150 | |
-| `type`\* | enum | Vedi [tipi di apparato](#valori-ammessi). Nella risposta si chiama `kind` |
+| `type`\* | enum | Vedi [tipi di apparato](#valori-ammessi). Nella risposta si chiama `kind`. Facoltativo con `template_id` |
+| `template_id` | int | Solo in creazione: il [template](#template-degli-apparati) da cui partire |
 | `vendor`, `model`, `serial`, `firmware`, `asset_tag` | string | |
 | `status` | enum | `active`, `inactive`, `maintenance`, `decommissioned` |
 | `management_ip` | IP | |
@@ -261,6 +263,17 @@ hypervisor), `status`, `per_page`.
 | `host_equipment_id` | int | Solo per `virtual_machine`, dove è obbligatorio: l'hypervisor su cui gira la VM |
 
 Se la posizione è occupata o esce dal rack, la risposta è `422` su `position_u_start`.
+
+**Apparato da un template** (`POST` con `template_id`):
+- L'apparato nasce con tutte le interfacce del template, nella stessa transazione. Sui
+  patch panel e sulle prese a muro le porte keystone hanno la loro metà rear.
+- `type`, `vendor`, `model` e `position_u_height` vengono dal template se non li
+  indichi; quelli indicati vincono. I campi personalizzati si sommano a quelli del
+  template, e l'icona del template viene copiata.
+- Il template deve essere globale o del cliente nell'header, altrimenti `422` su
+  `template_id`. La risposta include le interfacce create e `template_id`.
+- È una copia: modifiche successive al template non toccano l'apparato. In `PATCH`
+  `template_id` non è ammesso (`422`).
 
 **Apparato in un locale senza armadio** (switch a muro, firewall da scrivania, NAS…):
 - Passa `room_id` senza `mounted: true`, per esempio `{"name":"SW-WALL","type":"switch","room_id":7}`.
@@ -278,6 +291,25 @@ Se la posizione è occupata o esce dal rack, la risposta è `422` su `position_u
   indicato, la VM eredita quello dell'host.
 - Se la VM passa su un altro host, le sue vNIC perdono il backing (vedi
   [Interfacce](#interfacce)), perché le NIC fisiche del vecchio host non la portano più.
+
+### Template degli apparati
+
+Sola lettura: i template si gestiscono dall'interfaccia web (*Template*).
+
+| Metodo | Percorso | Permesso |
+|---|---|---|
+| `GET` | `/equipment-templates` | `equipment:read` |
+| `GET` | `/equipment-templates/{id}` | `equipment:read` (include le interfacce) |
+
+Restituisce i template **globali** e quelli del cliente nell'header; il template di un
+altro cliente è un `404`. Filtri: `q` (nome, produttore o modello contiene), `type`,
+`scope` (`global` o `tenant`), `per_page`. Ogni elemento ha `scope`, `kind`, `vendor`,
+`model`, `u_height`, `mounted`, `custom_fields`, `interfaces_count`, `uuid` e
+`revision`; nel dettaglio le interfacce indicano la porta che le porta con
+`backed_by` (nome).
+
+Serve anche il ruolo admin o tecnico del proprietario del token: un cliente non vede i
+template.
 
 ### Interfacce
 

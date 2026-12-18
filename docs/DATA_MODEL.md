@@ -267,13 +267,73 @@ Non dettagliate campo per campo: lo schema di riferimento sono le migration in
 | `topology_snapshots` | Istantanee salvate della vista topologica |
 | `rack_photos` | Foto dei rack |
 | `device_icons` | Icone globali e per tenant dei tipi di dispositivo |
-| `imports` | Storico degli import CSV |
+| `imports` | Storico degli import (CSV, archivi dei clienti, pacchetti di template) |
 | `personal_access_tokens`, `oauth_*` | Token API (Sanctum) e server OAuth per l'endpoint MCP |
 
 Colonne aggiunte a `equipment` dopo la prima stesura: `room_id` (dispositivo in una stanza
 senza rack), `host_equipment_id` (VM → hypervisor), `on_top`, `position_orient`,
-`hidden_in_topology`, `locked`, `icon_path`; a `interfaces`: `side` e la coppia front/rear dei
+`hidden_in_topology`, `locked`, `icon_path`, `template_id` (vedi sotto); a `interfaces`: `side` e la coppia front/rear dei
 keystone, `backed_by_interface_id` (vNIC → NIC fisica).
+
+---
+
+## equipment_templates
+Modelli di dispositivo con le loro interfacce (FASE 9, vedi `docs/PHASE_09_TEMPLATES.md`).
+**Globali** con `tenant_id` NULL, oppure di un cliente. Non usano il trait
+`BelongsToTenant`: la visibilità passa dallo scope `visibleTo($tenantId)` (globali + quelli
+del cliente) e dalla policy, come per `device_icons`.
+
+| Campo             | Tipo                 | Note                                                    |
+|-------------------|----------------------|---------------------------------------------------------|
+| id                | bigint PK            |                                                         |
+| uuid              | uuid                 | Identità stabile tra installazioni (export/import)      |
+| tenant_id         | bigint FK nullable   | NULL = globale. Cascade on delete                       |
+| name              | string(120)          | Unico tra i globali e dentro ogni cliente               |
+| type              | string(30)           | EquipmentType enum                                      |
+| vendor            | string(80) nullable  |                                                         |
+| model             | string(120) nullable |                                                         |
+| description       | text nullable        |                                                         |
+| position_u_height | smallint             | Default 1                                               |
+| mounted           | boolean              | Default true (false per AP, telecamere…)                |
+| custom_fields     | jsonb nullable       | Copiati nel dispositivo, i valori del form vincono      |
+| icon_path         | string nullable      | `templates/icons/…`, un file per template               |
+| revision          | integer              | Default 1, +1 a ogni modifica sostanziale               |
+| source            | string(20)           | `local` / `imported`                                    |
+| created_by        | bigint FK nullable   |                                                         |
+| timestamps        |                      |                                                         |
+
+Indici unici parziali: `name` e `uuid` tra i globali (`tenant_id IS NULL`), `(tenant_id, name)`
+e `(tenant_id, uuid)` tra quelli dei clienti. Lo stesso pacchetto si può quindi importare
+sia tra i globali sia in più clienti.
+
+## equipment_template_interfaces
+Le interfacce di un template: le stesse colonne di `interfaces` senza i dati della singola
+installazione (IP, MAC, stato, lato front/rear, coppia keystone). Senza `tenant_id`: il
+cliente è quello del template.
+
+| Campo                           | Tipo               | Note                                         |
+|---------------------------------|--------------------|----------------------------------------------|
+| id                              | bigint PK          |                                              |
+| equipment_template_id           | bigint FK          | Cascade on delete                            |
+| name                            | string(80)         | Unico nel template                           |
+| type, media, connector          | string             | Come `interfaces`                            |
+| index                           | integer            | Ordine                                       |
+| speed_mbps                      | integer nullable   |                                              |
+| vlan_mode, vlan_default         |                    | Come `interfaces`                            |
+| vlans_allowed                   | jsonb nullable     |                                              |
+| poe                             | string(10)         | Default `none`                               |
+| description                     | string(255) nullable |                                            |
+| backed_by_template_interface_id | bigint FK nullable | Sotto-interfaccia VLAN: porta dello stesso template |
+| timestamps                      |                    |                                              |
+
+### equipment.template_id
+FK nullable, `nullOnDelete`: il template da cui è nato il dispositivo. È solo un'informazione:
+il dispositivo è una copia e le modifiche al template non lo toccano. Le porte keystone di un
+template diventano coppie front/rear sui patch panel e sulle prese a muro.
+
+Nell'archivio di un cliente viaggiano i suoi template. Per un template globale l'archivio
+porta solo l'uuid, e il collegamento si ricrea se l'installazione di destinazione ha lo
+stesso template globale.
 
 ---
 
@@ -285,6 +345,8 @@ Site 1—N Room
 Room 1—N Rack
 Rack 1—N Equipment
 Equipment 1—N NetworkInterface
+EquipmentTemplate 1—N EquipmentTemplateInterface
+EquipmentTemplate 1—N Equipment (template_id, nullable)
 NetworkInterface 1—1 Connection (as from)
 NetworkInterface 1—1 Connection (as to)
 LinkGroup N—N Connection (via link_group_connection)

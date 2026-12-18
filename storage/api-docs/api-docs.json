@@ -93,6 +93,151 @@
                         "sanctum": []
                     }
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Equipment"
+                ],
+                "summary": "Crea un dispositivo, eventualmente da un template",
+                "description": "Con template_id il dispositivo nasce con le interfacce del template; tipo, produttore, modello e altezza in U vengono dal template se non indicati.",
+                "operationId": "3fb919007171d8f95a6b48d9e1f5f723",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/TenantHeader"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "required": [
+                                    "name"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "type": {
+                                        "description": "Obbligatorio senza template_id",
+                                        "type": "string"
+                                    },
+                                    "template_id": {
+                                        "description": "Da GET /v1/equipment-templates",
+                                        "type": "integer"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Creato"
+                    },
+                    "422": {
+                        "description": "Dati non validi o template non disponibile"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/v1/equipment-templates": {
+            "get": {
+                "tags": [
+                    "Equipment"
+                ],
+                "summary": "Template dei dispositivi (globali e del cliente)",
+                "operationId": "789ec7ca69bc93188c14877f625c1a6e",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/TenantHeader"
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Nome, produttore o modello",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "scope",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "global",
+                                "tenant"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 200
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista paginata"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/v1/equipment-templates/{id}": {
+            "get": {
+                "tags": [
+                    "Equipment"
+                ],
+                "summary": "Dettaglio di un template, con le interfacce",
+                "operationId": "fd9020eedbef85f7913b440d82913c49",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/TenantHeader"
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Template"
+                    },
+                    "404": {
+                        "description": "Non trovato o di un altro cliente"
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
             }
         }
     },

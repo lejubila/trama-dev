@@ -4,6 +4,41 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
+## [1.1.0] — 2026-12-18
+
+### Template dei dispositivi (FASE 9)
+
+- Template di dispositivo con le loro interfacce, **globali** o del
+  **cliente**, gestiti da admin e tecnico dalla nuova voce *Template*:
+  editor delle interfacce con creazione multipla (`%` nel nome), duplica,
+  copia tra globali e cliente, *Salva come template* dalla scheda di un
+  dispositivo (senza seriale, IP, MAC).
+- Creazione di un dispositivo da template, dal form dei dispositivi e dalla
+  vista rack: interfacce, icona e campi personalizzati copiati in un'unica
+  transazione, porte keystone come coppie front/rear. È una copia: le
+  modifiche successive al template non toccano i dispositivi già creati.
+- Export e import come pacchetto `*.trama-templates.zip` (un template, una
+  selezione o un'intera scheda). L'import valida tutto il pacchetto, mostra
+  un'anteprima (nuovo / aggiornamento / identico / conflitto) con l'azione
+  per ciascun template e scrive in un'unica transazione.
+- L'archivio di un cliente include i suoi template e il collegamento dei
+  dispositivi al template da cui sono nati.
+- API: `GET /api/v1/equipment-templates` e `template_id` in
+  `POST /api/v1/equipment`. MCP: strumento `list_equipment_templates` e
+  `template_id` in `create_equipment`.
+
+### Sicurezza
+
+- Le immagini SVG caricate (icone, planimetrie, foto dei rack) e quelle
+  contenute negli archivi dei clienti vengono ripulite prima di essere
+  salvate: restano solo elementi grafici, senza script, eventi o link
+  esterni. Un SVG che non si può ripulire viene rifiutato. Gli SVG caricati
+  prima di questa versione non vengono modificati.
+
+### Aggiornamento
+
+Richiede `php artisan migrate` (4 nuove migration).
+
 ## [1.0.0] — 2026-12-17
 
 Prima release numerata. Da qui in avanti la versione segue SemVer: il

@@ -92,3 +92,18 @@ mai visibili.
    (+ `equipment.template_id`), parametro `template_id` facoltativo in API
    `/api/v1` e nello strumento MCP `create_equipment`, aggiornamento di
    `docs/DATA_MODEL.md`, CHANGELOG, versione **1.1.0**.
+
+## Stato
+
+Completata nella versione **1.1.0**. Rispetto al piano:
+
+- Passo 4: l'`uuid` è unico per ambito (tra i globali e dentro ogni cliente),
+  come il nome, così lo stesso pacchetto si importa sia tra i globali sia in
+  più clienti. Lo stato *identico* si aggiunge a nuovo / aggiornamento /
+  conflitto.
+- Passo 5: oltre a `template_id`, l'API espone in sola lettura
+  `GET /api/v1/equipment-templates` (e il dettaglio) e il server MCP lo
+  strumento `list_equipment_templates`: senza, un client non avrebbe modo di
+  scegliere il template.
+- Sicurezza: il sanificatore SVG scritto per i pacchetti ora si applica a
+  ogni immagine caricata e agli SVG dell'archivio di un cliente.
