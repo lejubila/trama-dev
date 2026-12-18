@@ -96,6 +96,18 @@ class TenantArchiveReader
             }
         }
 
+        foreach ($data['equipment_templates'] ?? [] as $template) {
+            $interfaces = $template['interfaces'] ?? [];
+            $ids = is_array($interfaces) && array_is_list($interfaces)
+                ? array_map(fn ($i) => is_array($i) ? ($i['id'] ?? null) : null, $interfaces)
+                : [null];
+            $backing = array_map(fn ($i) => $i['backed_by_template_interface_id'] ?? null, array_filter($interfaces, 'is_array'));
+            if (array_filter($ids, fn ($id) => ! is_int($id)) !== [] || count(array_unique($ids)) !== count($ids)
+                || array_filter($backing, fn ($id) => $id !== null && ! is_int($id)) !== []) {
+                throw new InvalidTenantArchiveException(__('tenants.archive_err_field', ['field' => 'interfaces', 'section' => 'equipment_templates']));
+            }
+        }
+
         $taggables = $data['taggables'] ?? [];
         if (! is_array($taggables)) {
             throw new InvalidTenantArchiveException(__('tenants.archive_err_section', ['section' => 'taggables']));

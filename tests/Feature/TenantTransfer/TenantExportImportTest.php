@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Interfaces\CreateKeystonePair;
 use App\Enums\EquipmentType;
+use App\Enums\InterfaceMedia;
 use App\Enums\InterfaceType;
 use App\Livewire\Tenants\Import as TenantsImport;
 use App\Models\Connection;
@@ -11,6 +12,7 @@ use App\Models\DeviceIcon;
 use App\Models\Document;
 use App\Models\Equipment;
 use App\Models\EquipmentTemplate;
+use App\Models\EquipmentTemplateInterface;
 use App\Models\LinkGroup;
 use App\Models\NetworkInterface;
 use App\Models\Rack;
@@ -378,32 +380,103 @@ it('rolls back everything when the archive has a dangling reference', function (
         ->and(TenantContext::id())->toBe($s['tenant']->getKey());
 });
 
-it('drops equipment.template_id on export and on import', function (): void {
+it('carries the customer templates and the links of devices made from them', function (): void {
     $s = buildFullTenant();
-    $template = EquipmentTemplate::factory()->create();
-    Equipment::query()->where('name', 'PP-1')->update(['template_id' => $template->getKey()]);
+    $disk = Storage::disk('public');
+    $disk->put('templates/icons/pp.svg', '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>');
+    $own = EquipmentTemplate::factory()->forTenant($s['tenant'])->create(['name' => 'FW', 'icon_path' => 'templates/icons/pp.svg', 'custom_fields' => ['ha' => 'yes'], 'revision' => 3]);
+    $lan = EquipmentTemplateInterface::factory()->create(['equipment_template_id' => $own->id, 'name' => 'lan', 'index' => 1, 'vlans_allowed' => [10, 20]]);
+    EquipmentTemplateInterface::factory()->create([
+        'equipment_template_id' => $own->id, 'name' => 'lan.10', 'index' => 2,
+        'type' => InterfaceType::Virtual, 'media' => InterfaceMedia::Virtual, 'backed_by_template_interface_id' => $lan->id,
+    ]);
+    $global = EquipmentTemplate::factory()->create(['name' => 'Global SW']);
+    $gone = EquipmentTemplate::factory()->create(['name' => 'Only here']);
+    EquipmentTemplate::factory()->forTenant(Tenant::factory()->create())->create(['name' => 'Someone else']);
+    Equipment::query()->where('name', 'PP-1')->update(['template_id' => $own->getKey()]);
+    Equipment::query()->where('name', 'SW-1')->update(['template_id' => $global->getKey()]);
+    Equipment::query()->where('name', 'FW-1')->update(['template_id' => $gone->getKey()]);
 
     $zip = app(TenantArchiveExporter::class)->export($s['tenant']);
-
     $za = new ZipArchive;
     $za->open($zip);
     $data = json_decode((string) $za->getFromName('data.json'), true);
-    foreach ($data['equipment'] as $row) {
-        expect($row)->not->toHaveKey('template_id');
-    }
+    $za->close();
+    expect(array_column($data['equipment_templates'], 'name'))->toBe(['FW'])
+        ->and($data['counts']['equipment_templates'])->toBe(1);
 
-    // An archive edited by hand still can't smuggle a template link in.
-    $data['equipment'][0]['template_id'] = $template->getKey();
+    // The target installation has the global template but not "Only here".
+    $gone->delete();
+    $new = app(TenantArchiveImporter::class)->import(app(TenantArchiveReader::class)->read($zip), $s['user'], ['name' => 'Copia', 'slug' => 'copia', 'domain' => null]);
+    TenantContext::setId($new->getKey());
+
+    $copy = EquipmentTemplate::query()->where('tenant_id', $new->getKey())->sole();
+    $ifs = $copy->interfaces()->get()->keyBy('name');
+    $byName = fn (string $name) => Equipment::query()->where('name', $name)->value('template_id');
+
+    expect($copy->uuid)->toBe($own->uuid)
+        ->and($copy->revision)->toBe(3)
+        ->and($copy->custom_fields)->toBe(['ha' => 'yes'])
+        ->and($copy->created_by)->toBe($s['user']->getKey())
+        ->and($copy->icon_path)->toStartWith('templates/icons/')->not->toBe('templates/icons/pp.svg')
+        ->and($ifs['lan']->vlans_allowed)->toBe([10, 20])
+        ->and($ifs['lan.10']->backed_by_template_interface_id)->toBe($ifs['lan']->id)
+        ->and($byName('PP-1'))->toBe($copy->id)
+        ->and($byName('SW-1'))->toBe($global->id)
+        ->and($byName('FW-1'))->toBeNull();
+    $disk->assertExists($copy->icon_path);
+});
+
+it('never lets an archive link a device to a template it does not carry', function (): void {
+    $s = buildFullTenant();
+    $foreign = EquipmentTemplate::factory()->forTenant(Tenant::factory()->create())->create();
+
+    $zip = app(TenantArchiveExporter::class)->export($s['tenant']);
+    $za = new ZipArchive;
+    $za->open($zip);
+    $data = json_decode((string) $za->getFromName('data.json'), true);
+    $data['equipment'][0]['template_id'] = $foreign->getKey();
+    $data['equipment'][1]['template_uuid'] = $foreign->uuid;
     $za->addFromString('data.json', json_encode($data));
     $za->close();
 
-    $new = app(TenantArchiveImporter::class)->import(
-        app(TenantArchiveReader::class)->read($zip),
-        $s['user'],
-        ['name' => 'Acme copia', 'slug' => 'acme-copia', 'domain' => null],
-    );
+    $new = app(TenantArchiveImporter::class)->import(app(TenantArchiveReader::class)->read($zip), $s['user'], ['name' => 'Copia', 'slug' => 'copia', 'domain' => null]);
 
     expect(DB::table('equipment')->where('tenant_id', $new->getKey())->whereNotNull('template_id')->count())->toBe(0);
+});
+
+it('still imports archives written before templates existed', function (): void {
+    $s = buildFullTenant();
+    $zip = app(TenantArchiveExporter::class)->export($s['tenant']);
+    $za = new ZipArchive;
+    $za->open($zip);
+    $data = json_decode((string) $za->getFromName('data.json'), true);
+    unset($data['equipment_templates'], $data['counts']['equipment_templates']);
+    $data['equipment'] = array_map(function (array $row): array {
+        unset($row['template_id']);
+
+        return $row;
+    }, $data['equipment']);
+    $za->addFromString('data.json', json_encode($data));
+    $za->close();
+
+    $new = app(TenantArchiveImporter::class)->import(app(TenantArchiveReader::class)->read($zip), $s['user'], ['name' => 'Copia', 'slug' => 'copia', 'domain' => null]);
+
+    expect(DB::table('equipment')->where('tenant_id', $new->getKey())->count())->toBe(DB::table('equipment')->where('tenant_id', $s['tenant']->getKey())->whereNull('deleted_at')->count());
+});
+
+it('rejects template interfaces with broken ids', function (): void {
+    $s = buildFullTenant();
+    EquipmentTemplate::factory()->forTenant($s['tenant'])->withPorts(2)->create();
+    $zip = app(TenantArchiveExporter::class)->export($s['tenant']);
+    $za = new ZipArchive;
+    $za->open($zip);
+    $data = json_decode((string) $za->getFromName('data.json'), true);
+    $data['equipment_templates'][0]['interfaces'][1]['id'] = $data['equipment_templates'][0]['interfaces'][0]['id'];
+    $za->addFromString('data.json', json_encode($data));
+    $za->close();
+
+    expect(fn () => app(TenantArchiveReader::class)->read($zip))->toThrow(InvalidTenantArchiveException::class);
 });
 
 it('sanitises SVG files from the archive and leaves out the ones that cannot be cleaned', function (): void {

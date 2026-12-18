@@ -40,6 +40,7 @@ class TenantArchiveExporter
         /** @var array<string, array<int, true>> $exportedIds section => set of ids */
         $exportedIds = [];
         $files = [];
+        $globalTemplates = DB::table('equipment_templates')->whereNull('tenant_id')->pluck('uuid', 'id');
 
         foreach (TenantArchiveSchema::sections() as $section => $def) {
             $rows = DB::table($def['table'])
@@ -51,6 +52,9 @@ class TenantArchiveExporter
             $out = [];
             foreach ($rows as $row) {
                 $row = (array) $row;
+                if ($section === 'equipment' && isset($globalTemplates[$row['template_id'] ?? 0])) {
+                    $row['template_uuid'] = $globalTemplates[$row['template_id']];
+                }
                 if (! $this->resolveRefs($row, $def['refs'] ?? [], $exportedIds)) {
                     // Parent was soft-deleted (e.g. ports of a deleted device): skip.
                     continue;
@@ -90,6 +94,7 @@ class TenantArchiveExporter
             $data[$section] = $out;
         }
 
+        $data['equipment_templates'] = $this->withTemplateInterfaces($data['equipment_templates']);
         $data['link_groups'] = $this->withLinkGroupMembers($data['link_groups'], $exportedIds['connections']);
         $data['wifi_networks'] = $this->withBroadcasters($data['wifi_networks'], $exportedIds['interfaces']);
         $data['taggables'] = $this->taggables($exportedIds);
@@ -145,6 +150,35 @@ class TenantArchiveExporter
         }
 
         return $groups;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $templates
+     * @return list<array<string, mixed>>
+     */
+    private function withTemplateInterfaces(array $templates): array
+    {
+        $rows = DB::table('equipment_template_interfaces')
+            ->whereIn('equipment_template_id', array_column($templates, 'id'))
+            ->orderBy('index')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('equipment_template_id');
+
+        foreach ($templates as &$template) {
+            $template['interfaces'] = ($rows[$template['id']] ?? collect())
+                ->map(function (object $row): array {
+                    $out = array_intersect_key((array) $row, array_flip(TenantArchiveSchema::TEMPLATE_INTERFACE_COLUMNS));
+                    $out['id'] = (int) $out['id'];
+                    $out['vlans_allowed'] = is_string($out['vlans_allowed']) ? json_decode($out['vlans_allowed'], true) : null;
+
+                    return $out;
+                })
+                ->values()
+                ->all();
+        }
+
+        return $templates;
     }
 
     /**

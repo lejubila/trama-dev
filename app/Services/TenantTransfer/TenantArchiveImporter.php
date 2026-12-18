@@ -8,6 +8,7 @@ use App\Actions\Tenancy\CreateTenant;
 use App\Models\Import;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Templates\TemplateIconStore;
 use App\Support\SvgSanitizer;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +59,7 @@ class TenantArchiveImporter
                 TenantContext::setId((int) $tenant->getKey());
 
                 $this->importSections($archive, $tenant, $by);
+                $this->importTemplateInterfaces($archive);
                 $this->importLinkGroupMembers($archive);
                 $this->importBroadcasters($archive);
                 $this->importTaggables($archive);
@@ -110,6 +112,9 @@ class TenantArchiveImporter
 
                 foreach ($def['refs'] ?? [] as $col => [$target, $required]) {
                     $insert[$col] = $this->mapRef($row[$col] ?? null, $target, $required, "{$section}.{$col}");
+                }
+                if ($section === 'equipment' && $insert['template_id'] === null && is_string($row['template_uuid'] ?? null)) {
+                    $insert['template_id'] = $this->globalTemplateId($row['template_uuid']);
                 }
                 foreach (array_keys($def['deferred'] ?? []) as $col) {
                     $deferredValues[$oldId][$col] = $row[$col] ?? null;
@@ -166,6 +171,46 @@ class TenantArchiveImporter
         }
 
         return $new;
+    }
+
+    /**
+     * A device made from a global template keeps the link only when this
+     * installation has the same global template (same uuid).
+     */
+    private function globalTemplateId(string $uuid): ?int
+    {
+        $id = DB::table('equipment_templates')->whereNull('tenant_id')->where('uuid', strtolower($uuid))->value('id');
+
+        return $id !== null ? (int) $id : null;
+    }
+
+    private function importTemplateInterfaces(TenantArchive $archive): void
+    {
+        $now = now();
+        foreach ($archive->rows('equipment_templates') as $template) {
+            $templateId = $this->maps['equipment_templates'][$template['id']];
+            /** @var array<int, int> $map old interface id => new id, within this template */
+            $map = [];
+            foreach ($template['interfaces'] ?? [] as $row) {
+                $insert = array_intersect_key($row, array_flip(TenantArchiveSchema::TEMPLATE_INTERFACE_COLUMNS));
+                unset($insert['id'], $insert['backed_by_template_interface_id']);
+                $insert['vlans_allowed'] = is_array($insert['vlans_allowed'] ?? null) ? json_encode($insert['vlans_allowed'], JSON_THROW_ON_ERROR) : null;
+                $map[$row['id']] = (int) DB::table('equipment_template_interfaces')->insertGetId([
+                    ...$insert,
+                    'equipment_template_id' => $templateId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+            // Backing only ever points inside the same template.
+            foreach ($template['interfaces'] ?? [] as $row) {
+                $carrier = $row['backed_by_template_interface_id'] ?? null;
+                if ($carrier !== null && isset($map[$carrier]) && $carrier !== $row['id']) {
+                    DB::table('equipment_template_interfaces')->where('id', $map[$row['id']])
+                        ->update(['backed_by_template_interface_id' => $map[$carrier]]);
+                }
+            }
+        }
     }
 
     private function importLinkGroupMembers(TenantArchive $archive): void
@@ -251,7 +296,11 @@ class TenantArchiveImporter
         }
 
         $segments = explode('/', $path);
-        if (count($segments) >= 3 && $oldTenantId !== null && $segments[1] === (string) $oldTenantId) {
+        if (str_starts_with($path, TemplateIconStore::DIR.'/')) {
+            // Template icons aren't kept per tenant: a fresh name is enough.
+            $ext = pathinfo($path, PATHINFO_EXTENSION);
+            $target = TemplateIconStore::DIR.'/'.Str::random(40).($ext !== '' ? ".{$ext}" : '');
+        } elseif (count($segments) >= 3 && $oldTenantId !== null && $segments[1] === (string) $oldTenantId) {
             $segments[1] = (string) $newTenantId;
             if ($segments[0] === 'rack-photos' && count($segments) >= 4 && isset($row['rack_id'])) {
                 $segments[2] = (string) $row['rack_id'];

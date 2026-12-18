@@ -24,11 +24,8 @@ final class TenantArchiveSchema
     /**
      * Never copied verbatim: ids are remapped, tenant is the new one, users
      * don't travel between installations and soft-deleted rows aren't exported.
-     * `equipment.template_id` points to a template that may be global or live
-     * in another installation, and templates aren't part of the archive yet:
-     * a copied id would dangle or link the wrong template, so it is dropped.
      */
-    public const SKIPPED_COLUMNS = ['id', 'tenant_id', 'deleted_at', 'created_by', 'template_id'];
+    public const SKIPPED_COLUMNS = ['id', 'tenant_id', 'deleted_at', 'created_by'];
 
     /**
      * Polymorphic taggables are stored by section name, never by class name,
@@ -80,9 +77,19 @@ final class TenantArchiveSchema
                 'files' => ['photo_path'],
                 'created_by' => true,
             ],
+            // The customer's own templates; their interfaces have no tenant_id
+            // and travel inside each row ("interfaces"). Global templates stay
+            // out: equipment created from one carries its uuid instead
+            // ("template_uuid"), matched against the target's globals.
+            'equipment_templates' => [
+                'table' => 'equipment_templates',
+                'files' => ['icon_path'],
+                'json' => ['custom_fields'],
+                'created_by' => true,
+            ],
             'equipment' => [
                 'table' => 'equipment',
-                'refs' => ['rack_id' => ['racks', false], 'room_id' => ['rooms', false]],
+                'refs' => ['rack_id' => ['racks', false], 'room_id' => ['rooms', false], 'template_id' => ['equipment_templates', false]],
                 'deferred' => ['host_equipment_id' => 'equipment'],
                 'files' => ['icon_path'],
                 'json' => ['custom_fields'],
@@ -150,6 +157,12 @@ final class TenantArchiveSchema
         ];
     }
 
+    /** Columns of a template interface that travel inside its template row. */
+    public const TEMPLATE_INTERFACE_COLUMNS = [
+        'id', 'name', 'type', 'index', 'speed_mbps', 'media', 'connector', 'vlan_mode',
+        'vlan_default', 'vlans_allowed', 'poe', 'description', 'backed_by_template_interface_id',
+    ];
+
     /**
      * Human labels for the import preview, in display order.
      *
@@ -158,7 +171,7 @@ final class TenantArchiveSchema
     public static function labels(): array
     {
         $sections = [
-            'sites', 'rooms', 'racks', 'rack_photos', 'equipment', 'interfaces', 'connections',
+            'sites', 'rooms', 'racks', 'rack_photos', 'equipment_templates', 'equipment', 'interfaces', 'connections',
             'link_groups', 'tags', 'wifi_networks', 'wifi_associations', 'vpn_remote_access',
             'vpn_remote_access_clients', 'vpn_site_to_site', 'device_icons', 'topology_snapshots', 'documents',
         ];

@@ -67,6 +67,7 @@ return [
     'section_rooms' => 'Locali',
     'section_racks' => 'Rack',
     'section_rack_photos' => 'Foto rack',
+    'section_equipment_templates' => 'Template dei dispositivi',
     'section_equipment' => 'Dispositivi',
     'section_interfaces' => 'Porte / interfacce',
     'section_connections' => 'Connessioni',

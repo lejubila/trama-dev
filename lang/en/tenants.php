@@ -67,6 +67,7 @@ return [
     'section_rooms' => 'Rooms',
     'section_racks' => 'Racks',
     'section_rack_photos' => 'Rack photos',
+    'section_equipment_templates' => 'Device templates',
     'section_equipment' => 'Devices',
     'section_interfaces' => 'Ports / interfaces',
     'section_connections' => 'Connections',
