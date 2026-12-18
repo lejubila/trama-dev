@@ -35,6 +35,9 @@ descritte in `docs/PHASE_*.md`.
   anche quando i filtri dello snapshot li escludono.
 - I dispositivi nuovi sulla mappa non si sovrappongono più tra loro o a
   quelli esistenti.
+- Con "Nascondi patch panel / prese" ogni collegamento tra due dispositivi ha
+  la sua linea: prima se ne vedeva uno solo per coppia, anche per i cavi
+  diretti.
 - Su schermi piccoli le tabelle scorrono in orizzontale invece di essere
   tagliate.
 

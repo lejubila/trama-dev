@@ -440,6 +440,38 @@ it('site filter now also includes unracked equipment with that room.site_id', fu
 // hidePatchPanels — passthrough collapse
 // --------------------------------------------------------------------------
 
+it('keeps one edge per physical path between the same two devices when patch panels are hidden', function (): void {
+    $tenant = Tenant::factory()->create();
+    TenantContext::setId($tenant->getKey());
+
+    $fw = Equipment::factory()->ofType(EquipmentType::Firewall)->create(['name' => 'FW']);
+    $sw = Equipment::factory()->ofType(EquipmentType::Switch)->create(['name' => 'SW']);
+    $pp1 = Equipment::factory()->ofType(EquipmentType::PatchPanel)->create(['name' => 'PP1']);
+    $pp2 = Equipment::factory()->ofType(EquipmentType::PatchPanel)->create(['name' => 'PP2']);
+    $port = fn (Equipment $eq, string $name) => NetworkInterface::factory()->ethernet()->create(['equipment_id' => $eq->getKey(), 'name' => $name]);
+    $connect = fn ($a, $b) => app(ConnectionService::class)->connect($a, $b, ['cable_type' => 'utp_cat6']);
+
+    // Two direct cables, the second one recorded the other way round.
+    $connect($port($fw, 'eth0'), $port($sw, 'p48'));
+    $connect($port($sw, 'p32'), $port($fw, 'eth2'));
+    // A third path through two patch panels: three cables, still one line.
+    [$front1, $rear1] = app(CreateKeystonePair::class)->execute($pp1, ['name' => 'a']);
+    [$front2, $rear2] = app(CreateKeystonePair::class)->execute($pp2, ['name' => 'b']);
+    $connect($rear1, $rear2);
+    $connect($port($fw, 'eth3'), $front1);
+    $connect($front2, $port($sw, 'p1'));
+
+    $graph = app(TopologyService::class)->buildGraph(hidePatchPanels: true);
+
+    $links = collect($graph['edges'])->map(function (array $e): string {
+        $ports = [$e['data']['fromIface'], $e['data']['toIface']];
+        sort($ports);
+
+        return implode('-', $ports);
+    })->sort()->values()->all();
+    expect($links)->toBe(['eth0-p48', 'eth2-p32', 'eth3-p1']);
+});
+
 it('collapses a single patch panel hop into one synthetic edge', function (): void {
     $tenant = Tenant::factory()->create();
     TenantContext::setId($tenant->getKey());

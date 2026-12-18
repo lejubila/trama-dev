@@ -930,8 +930,9 @@ class TopologyService
      *
      * For every active connection we resolve each endpoint through chains of
      * keystone pairs on patch panels until we hit a non-patch-panel terminal.
-     * A synthetic edge between the two terminals is emitted at most once per
-     * resolved pair, labelled with the transit ports (e.g. "via PP1.P3").
+     * Each physical path becomes one edge, labelled with the transit ports
+     * (e.g. "via PP1.P3"); parallel links between the same two devices (double
+     * uplink, LAG, WAN + LAN) keep one edge each.
      *
      * @param  list<int>  $visibleEquipmentIds  ids of equipment still in the node payload
      * @param  int|null  $vlan  if set, only collapse chains whose two outer terminals handle this VLAN
@@ -956,8 +957,6 @@ class TopologyService
 
         /** @var array<int, true> $consumed connection ids already emitted */
         $consumed = [];
-        /** @var array<string, true> $emittedPairs key "min-max" of resolved equipment ids */
-        $emittedPairs = [];
 
         $edges = [];
 
@@ -1007,12 +1006,6 @@ class TopologyService
                     || ! $this->interfaceHandlesVlan($termB, $vlan))) {
                 continue;
             }
-
-            $key = min($eqA, $eqB).'-'.max($eqA, $eqB);
-            if (isset($emittedPairs[$key])) {
-                continue;
-            }
-            $emittedPairs[$key] = true;
 
             $isPassthrough = $transitA !== [] || $transitB !== [];
             $transit = array_merge(array_reverse($transitA), $transitB);
