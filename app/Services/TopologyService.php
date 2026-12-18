@@ -16,6 +16,7 @@ use App\Models\VpnSiteToSite;
 use App\Models\WifiNetwork;
 use App\Services\Icons\IconResolver;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 
 class TopologyService
 {
@@ -56,7 +57,13 @@ class TopologyService
      * Active connections only; only edges whose BOTH endpoints survived the
      * node filters are emitted.
      *
+     * $forceEquipmentIds / $forceConnectionIds get in whatever the filters say
+     * (devices hidden on purpose and collapsed patch panels still stay out).
+     *
      * @param  list<string>|null  $types
+     * @param  list<int>|null  $tagIds
+     * @param  list<int>  $forceEquipmentIds
+     * @param  list<int>  $forceConnectionIds
      * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>}
      */
     public function buildGraph(
@@ -74,6 +81,8 @@ class TopologyService
         bool $hideWifi = false,
         bool $hideVpn = false,
         bool $groupByHypervisor = false,
+        array $forceEquipmentIds = [],
+        array $forceConnectionIds = [],
     ): array {
         $equipmentQuery = Equipment::query()->with(['rack.room.site', 'room.site', 'host']);
 
@@ -90,55 +99,67 @@ class TopologyService
             ]);
         }
 
-        if ($siteId !== null) {
-            // Cover both racked (via rack.room.site_id) and unracked (via
-            // direct equipment.room.site_id) equipment so unracked devices
-            // tagged with a room of the selected site still appear.
-            $equipmentQuery->where(function ($q) use ($siteId): void {
-                $q->whereHas('rack.room', fn ($qq) => $qq->where('site_id', $siteId))
-                    ->orWhereHas('room', fn ($qq) => $qq->where('site_id', $siteId));
-            });
-        }
+        $applyFilters = function (Builder $query) use ($siteId, $roomId, $types, $status, $tagIds, $vlan): void {
+            if ($siteId !== null) {
+                // Cover both racked (via rack.room.site_id) and unracked (via
+                // direct equipment.room.site_id) equipment so unracked devices
+                // tagged with a room of the selected site still appear.
+                $query->where(function ($q) use ($siteId): void {
+                    $q->whereHas('rack.room', fn ($qq) => $qq->where('site_id', $siteId))
+                        ->orWhereHas('room', fn ($qq) => $qq->where('site_id', $siteId));
+                });
+            }
 
-        if ($roomId !== null) {
-            // Matches racked equipment via rack.room_id AND unracked
-            // equipment via equipment.room_id.
-            $equipmentQuery->where(function ($q) use ($roomId): void {
-                $q->where('room_id', $roomId)
-                    ->orWhereHas('rack', fn ($qq) => $qq->where('room_id', $roomId));
-            });
-        }
+            if ($roomId !== null) {
+                // Matches racked equipment via rack.room_id AND unracked
+                // equipment via equipment.room_id.
+                $query->where(function ($q) use ($roomId): void {
+                    $q->where('room_id', $roomId)
+                        ->orWhereHas('rack', fn ($qq) => $qq->where('room_id', $roomId));
+                });
+            }
 
-        if ($types !== null && $types !== []) {
-            $equipmentQuery->whereIn('type', $types);
-        }
+            if ($types !== null && $types !== []) {
+                $query->whereIn('type', $types);
+            }
 
-        if ($status !== null && $status !== '') {
-            $equipmentQuery->where('status', $status);
-        }
+            if ($status !== null && $status !== '') {
+                $query->where('status', $status);
+            }
 
-        if ($tagIds !== null && $tagIds !== []) {
-            // whereIn within a single whereHas ⇒ OR semantics across tags:
-            // a device matches if it carries at least one of the selected tags.
-            $equipmentQuery->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $tagIds));
-        }
+            if ($tagIds !== null && $tagIds !== []) {
+                // whereIn within a single whereHas ⇒ OR semantics across tags:
+                // a device matches if it carries at least one of the selected tags.
+                $query->whereHas('tags', fn ($q) => $q->whereIn('tags.id', $tagIds));
+            }
 
-        if ($vlan !== null) {
-            // An equipment "speaks" the VLAN when at least one of its
-            // interfaces matches via explicit default, allowed list, or
-            // transparent passthrough — OR when it's a patch panel / wall
-            // outlet (their keystone ports are physical pass-throughs that
-            // carry any tag).
-            $equipmentQuery->where(function ($q) use ($vlan): void {
-                $q->whereIn('type', [
-                    EquipmentType::PatchPanel->value,
-                    EquipmentType::WallOutlet->value,
-                ])
-                    ->orWhereHas('interfaces', function ($qq) use ($vlan): void {
-                        $qq->where('vlan_default', $vlan)
-                            ->orWhereJsonContains('vlans_allowed', $vlan)
-                            ->orWhere('vlan_mode', InterfaceVlanMode::Transparent->value);
-                    });
+            if ($vlan !== null) {
+                // An equipment "speaks" the VLAN when at least one of its
+                // interfaces matches via explicit default, allowed list, or
+                // transparent passthrough — OR when it's a patch panel / wall
+                // outlet (their keystone ports are physical pass-throughs that
+                // carry any tag).
+                $query->where(function ($q) use ($vlan): void {
+                    $q->whereIn('type', [
+                        EquipmentType::PatchPanel->value,
+                        EquipmentType::WallOutlet->value,
+                    ])
+                        ->orWhereHas('interfaces', function ($qq) use ($vlan): void {
+                            $qq->where('vlan_default', $vlan)
+                                ->orWhereJsonContains('vlans_allowed', $vlan)
+                                ->orWhere('vlan_mode', InterfaceVlanMode::Transparent->value);
+                        });
+                });
+            }
+        };
+
+        if ($forceEquipmentIds === []) {
+            $applyFilters($equipmentQuery);
+        } else {
+            $equipmentQuery->where(function (Builder $q) use ($forceEquipmentIds, $applyFilters): void {
+                $q->whereIn('equipment.id', $forceEquipmentIds)
+                    // whereNotNull keeps the group non-empty when no filter is set.
+                    ->orWhere(fn (Builder $qq) => $applyFilters($qq->whereNotNull('equipment.id')));
             });
         }
 
@@ -359,7 +380,7 @@ class TopologyService
 
         $edges = [];
         if ($hidePatchPanels) {
-            $edges = $this->buildPassthroughEdges($equipmentIds, $vlan);
+            $edges = $this->buildPassthroughEdges($equipmentIds, $vlan, $forceConnectionIds);
         } elseif ($equipmentIds !== []) {
             $connections = Connection::query()
                 ->with(['fromInterface.equipment', 'toInterface.equipment'])
@@ -378,6 +399,7 @@ class TopologyService
                 // the equipment-level filter above would still let a cable
                 // through whose two physical ports don't carry the tag.
                 if ($vlan !== null
+                    && ! in_array((int) $c->id, $forceConnectionIds, true)
                     && (! $this->interfaceHandlesVlan($c->fromInterface, $vlan)
                         || ! $this->interfaceHandlesVlan($c->toInterface, $vlan))) {
                     continue;
@@ -410,7 +432,7 @@ class TopologyService
         // edge (i.e. they "speak" the VLAN only via virtual sub-interfaces
         // that aren't actually cabled with a VLAN-compatible link).
         if ($vlan !== null) {
-            $nodes = $this->pruneVlanOrphans($nodes, $edges);
+            $nodes = $this->pruneVlanOrphans($nodes, $edges, $forceEquipmentIds);
         }
 
         return [
@@ -427,11 +449,12 @@ class TopologyService
      *
      * @param  list<array<string, mixed>>  $nodes
      * @param  list<array<string, mixed>>  $edges
+     * @param  list<int>  $keepEquipmentIds  kept even without edges
      * @return list<array<string, mixed>>
      */
-    private function pruneVlanOrphans(array $nodes, array $edges): array
+    private function pruneVlanOrphans(array $nodes, array $edges, array $keepEquipmentIds = []): array
     {
-        $endpoints = [];
+        $endpoints = array_fill_keys(array_map(fn (int $id): string => 'eq-'.$id, $keepEquipmentIds), true);
         foreach ($edges as $e) {
             $endpoints[$e['data']['source']] = true;
             $endpoints[$e['data']['target']] = true;
@@ -912,9 +935,10 @@ class TopologyService
      *
      * @param  list<int>  $visibleEquipmentIds  ids of equipment still in the node payload
      * @param  int|null  $vlan  if set, only collapse chains whose two outer terminals handle this VLAN
+     * @param  list<int>  $forceConnectionIds  chains with one of these skip the VLAN check
      * @return list<array<string, mixed>>
      */
-    private function buildPassthroughEdges(array $visibleEquipmentIds, ?int $vlan = null): array
+    private function buildPassthroughEdges(array $visibleEquipmentIds, ?int $vlan = null, array $forceConnectionIds = []): array
     {
         $visibleSet = array_flip($visibleEquipmentIds);
 
@@ -951,10 +975,12 @@ class TopologyService
 
             // Consume every connection touched by this chain so we don't
             // re-emit the same passthrough from a different starting hop.
+            $chain = [(int) $c->id];
             foreach (array_keys($visited) as $ifId) {
                 $touched = $byInterface[$ifId] ?? null;
                 if ($touched !== null) {
                     $consumed[$touched->id] = true;
+                    $chain[] = (int) $touched->id;
                 }
             }
             $consumed[$c->id] = true;
@@ -976,6 +1002,7 @@ class TopologyService
             // (the transit hops inside patch panels always handle every
             // VLAN by definition, so we only check the two endpoints).
             if ($vlan !== null
+                && array_intersect($chain, $forceConnectionIds) === []
                 && (! $this->interfaceHandlesVlan($termA, $vlan)
                     || ! $this->interfaceHandlesVlan($termB, $vlan))) {
                 continue;
@@ -995,6 +1022,7 @@ class TopologyService
             if ($isPassthrough) {
                 $data['passthrough'] = true;
                 $data['transit'] = $transit;
+                $data['connectionIds'] = array_values(array_unique($chain));
             }
 
             $edges[] = ['data' => $data];

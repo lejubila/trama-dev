@@ -12,6 +12,44 @@
         <x-page-header :title="__('topology.title')" :subtitle="__('topology.subtitle')" />
     </div>
 
+    @if ($snapshot !== null && $novelties !== null)
+        @php
+            $added = array_filter([
+                $novelties['devices'] > 0 ? trans_choice('topology.new_devices', $novelties['devices']) : null,
+                $novelties['connections'] > 0 ? trans_choice('topology.new_connections', $novelties['connections']) : null,
+                $novelties['networks'] > 0 ? trans_choice('topology.new_networks', $novelties['networks']) : null,
+            ]);
+            $outside = array_filter([
+                $novelties['outsideDevices'] > 0 ? trans_choice('topology.new_devices', $novelties['outsideDevices']) : null,
+                $novelties['outsideConnections'] > 0 ? trans_choice('topology.new_connections', $novelties['outsideConnections']) : null,
+            ]);
+        @endphp
+        <div x-show="!fs || filters" data-testid="snapshot-novelties"
+             class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 mb-3 bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md text-xs text-gray-700">
+            <span>
+                {{ __('topology.snap_opened', ['title' => $snapshot->title, 'date' => $snapshotSince->format('d/m/Y H:i')]) }}
+                @if ($added !== [])
+                    <strong class="font-medium">{{ __('topology.new_added', ['items' => implode(', ', $added)]) }}</strong>
+                @elseif ($outside === [])
+                    {{ __('topology.new_none') }}
+                @endif
+            </span>
+            @if ($added !== [] || $outside !== [])
+                <label class="inline-flex items-center gap-1">
+                    <input type="checkbox" wire:click="$toggle('hideNew')" @checked(! $hideNew) class="rounded border-gray-300 text-indigo-600" />
+                    <span class="inline-block h-2.5 w-2.5 rounded-full bg-green-500"></span>
+                    {{ __('topology.new_show') }}
+                </label>
+            @endif
+            @if ($outside !== [] && ! $hideNew)
+                <label class="inline-flex items-center gap-1">
+                    <input type="checkbox" wire:model.live="newBeyondFilters" class="rounded border-gray-300 text-indigo-600" />
+                    {{ __('topology.new_beyond_filters', ['items' => implode(', ', $outside)]) }}
+                </label>
+            @endif
+        </div>
+    @endif
+
     {{-- Filtri: sempre visibili in modalità standard; a schermo intero
          compaiono solo quando si attiva il toggle (in alto a sinistra sulla mappa). --}}
     <div
@@ -193,6 +231,7 @@
                         nodeLabelPositions: window._topologyNodeLabelPositions || {},
                         sessionHiddenIds: window._topologySessionHiddenIds || [],
                         vpnNodeDetails: window._topologyVpnNodeDetails || {},
+                        savedAt: window._topologyAsOf || null,
                     }})"
                     class="text-xs px-2 py-1 rounded border bg-white text-gray-700"
                 >{{ __('topology.save_snapshot') }}</button>

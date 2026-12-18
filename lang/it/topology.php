@@ -90,4 +90,12 @@ return [
     'snap_toast_updated' => 'Snapshot aggiornato.',
     'snap_toast_saved' => 'Snapshot salvato.',
     'snap_toast_deleted' => 'Snapshot eliminato.',
+    'snap_opened' => 'Snapshot «:title», salvato il :date.',
+    'new_added' => 'Aggiunti dopo il salvataggio: :items.',
+    'new_none' => 'Nessun dispositivo o connessione aggiunti dopo il salvataggio.',
+    'new_show' => 'Mostra le novità',
+    'new_beyond_filters' => 'Includi anche quelle escluse dai filtri (:items)',
+    'new_devices' => ':count dispositivo|:count dispositivi',
+    'new_connections' => ':count connessione|:count connessioni',
+    'new_networks' => ':count rete Wi-Fi/VPN|:count reti Wi-Fi/VPN',
 ];

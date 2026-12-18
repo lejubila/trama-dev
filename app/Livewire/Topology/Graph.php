@@ -14,6 +14,7 @@ use App\Models\Site;
 use App\Models\Tag;
 use App\Models\Tenant;
 use App\Models\TopologySnapshot;
+use App\Services\SnapshotNovelties;
 use App\Services\TopologyService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
@@ -30,6 +31,14 @@ class Graph extends Component
 
     #[Url(except: 0)]
     public int $snapshotPreset = 0;
+
+    /** Reopened snapshot: leave out what was added after it was saved. */
+    #[Url(except: false)]
+    public bool $hideNew = false;
+
+    /** Reopened snapshot: show the additions even when the filters exclude them. */
+    #[Url(except: false)]
+    public bool $newBeyondFilters = false;
 
     #[Url(except: '')]
     public string $statusFilter = '';
@@ -121,7 +130,7 @@ class Graph extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['siteId', 'statusFilter', 'vlanFilter', 'tagFilters', 'filterTypes', 'includeHidden', 'groupByRack', 'groupBySite', 'groupByRoom', 'groupByHypervisor', 'roomFilter', 'hidePatchPanels', 'hideWifi', 'hideVpn']);
+        $this->reset(['siteId', 'statusFilter', 'vlanFilter', 'tagFilters', 'filterTypes', 'includeHidden', 'groupByRack', 'groupBySite', 'groupByRoom', 'groupByHypervisor', 'roomFilter', 'hidePatchPanels', 'hideWifi', 'hideVpn', 'newBeyondFilters']);
     }
 
     /**
@@ -228,66 +237,90 @@ class Graph extends Component
     /**
      * Returns the Cytoscape graph payload for the current filters.
      *
-     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>}
+     * `asOf` is the moment the content refers to: a snapshot saved from this
+     * page stores it, so whatever comes later is recognised as new.
+     *
+     * @return array<string, mixed>
      */
     public function graphData(TopologyService $svc): array
     {
-        return $svc->buildGraph(
-            siteId: $this->siteId > 0 ? $this->siteId : null,
-            types: $this->filterTypes !== [] ? $this->filterTypes : null,
-            vlan: $this->vlanFilter > 0 ? $this->vlanFilter : null,
-            status: $this->statusFilter !== '' ? $this->statusFilter : null,
-            includeHidden: $this->includeHidden,
-            groupByRack: $this->groupByRack,
-            roomId: $this->roomFilter > 0 ? $this->roomFilter : null,
-            groupBySite: $this->groupBySite,
-            groupByRoom: $this->groupByRoom,
-            tagIds: $this->tagFilters !== [] ? array_map('intval', $this->tagFilters) : null,
-            hidePatchPanels: $this->hidePatchPanels,
-            hideWifi: $this->hideWifi,
-            hideVpn: $this->hideVpn,
-            groupByHypervisor: $this->groupByHypervisor,
-        );
+        $asOf = now();
+        $snapshot = $this->presetSnapshot();
+        if ($snapshot === null) {
+            return [...$svc->buildGraph(...$this->filterArguments()), 'asOf' => $asOf->toIso8601String()];
+        }
+
+        return [
+            ...app(SnapshotNovelties::class)->graph($snapshot, $this->filterArguments(), $this->hideNew, $this->newBeyondFilters),
+            'asOf' => ($this->hideNew ? SnapshotNovelties::since($snapshot) : $asOf)->toIso8601String(),
+        ];
+    }
+
+    /** BelongsToTenant global scope guarantees cross-tenant returns null. */
+    private function presetSnapshot(): ?TopologySnapshot
+    {
+        return $this->snapshotPreset > 0 ? TopologySnapshot::query()->find($this->snapshotPreset) : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function filterArguments(): array
+    {
+        return [
+            'siteId' => $this->siteId > 0 ? $this->siteId : null,
+            'types' => $this->filterTypes !== [] ? $this->filterTypes : null,
+            'vlan' => $this->vlanFilter > 0 ? $this->vlanFilter : null,
+            'status' => $this->statusFilter !== '' ? $this->statusFilter : null,
+            'includeHidden' => $this->includeHidden,
+            'groupByRack' => $this->groupByRack,
+            'roomId' => $this->roomFilter > 0 ? $this->roomFilter : null,
+            'groupBySite' => $this->groupBySite,
+            'groupByRoom' => $this->groupByRoom,
+            'tagIds' => $this->tagFilters !== [] ? array_map('intval', $this->tagFilters) : null,
+            'hidePatchPanels' => $this->hidePatchPanels,
+            'hideWifi' => $this->hideWifi,
+            'hideVpn' => $this->hideVpn,
+            'groupByHypervisor' => $this->groupByHypervisor,
+        ];
     }
 
     public function render(TopologyService $svc): View
     {
+        $graph = $this->graphData($svc);
         $user = auth()->user();
         $canEdit = $user !== null && $user->canManageData();
 
         $restore = null;
-        if ($this->snapshotPreset > 0) {
-            // BelongsToTenant global scope guarantees cross-tenant returns null.
-            $snap = TopologySnapshot::query()->find($this->snapshotPreset);
-            if ($snap !== null) {
-                $state = is_array($snap->view_state) ? $snap->view_state : [];
-                $positions = $state['nodePositions'] ?? null;
-                $portSettings = is_array($state['portSettings'] ?? null) ? $state['portSettings'] : null;
-                $nodeLabelPositions = is_array($state['nodeLabelPositions'] ?? null) ? $state['nodeLabelPositions'] : null;
-                $sessionHiddenIds = is_array($state['sessionHiddenIds'] ?? null)
-                    ? array_values(array_map('intval', $state['sessionHiddenIds']))
-                    : null;
-                $vpnNodeDetails = is_array($state['vpnNodeDetails'] ?? null) ? $state['vpnNodeDetails'] : null;
-                $anyDisplayPref = $portSettings !== null || $nodeLabelPositions !== null || $sessionHiddenIds !== null || $vpnNodeDetails !== null;
-                if (is_array($positions) && count($positions) > 0) {
-                    $restore = [
-                        // Cast to object so JSON-encodes as {} not [] when empty.
-                        'nodePositions' => (object) $positions,
-                        'zoom' => $state['zoom'] ?? null,
-                        'pan' => $state['pan'] ?? null,
-                        'portSettings' => $portSettings !== null ? (object) $portSettings : null,
-                        'nodeLabelPositions' => $nodeLabelPositions !== null ? (object) $nodeLabelPositions : null,
-                        'sessionHiddenIds' => $sessionHiddenIds,
-                        'vpnNodeDetails' => $vpnNodeDetails !== null ? (object) $vpnNodeDetails : null,
-                    ];
-                } elseif ($anyDisplayPref) {
-                    $restore = [
-                        'portSettings' => $portSettings !== null ? (object) $portSettings : null,
-                        'nodeLabelPositions' => $nodeLabelPositions !== null ? (object) $nodeLabelPositions : null,
-                        'sessionHiddenIds' => $sessionHiddenIds,
-                        'vpnNodeDetails' => $vpnNodeDetails !== null ? (object) $vpnNodeDetails : null,
-                    ];
-                }
+        $snap = $this->presetSnapshot();
+        if ($snap !== null) {
+            $state = is_array($snap->view_state) ? $snap->view_state : [];
+            $positions = $state['nodePositions'] ?? null;
+            $portSettings = is_array($state['portSettings'] ?? null) ? $state['portSettings'] : null;
+            $nodeLabelPositions = is_array($state['nodeLabelPositions'] ?? null) ? $state['nodeLabelPositions'] : null;
+            $sessionHiddenIds = is_array($state['sessionHiddenIds'] ?? null)
+                ? array_values(array_map('intval', $state['sessionHiddenIds']))
+                : null;
+            $vpnNodeDetails = is_array($state['vpnNodeDetails'] ?? null) ? $state['vpnNodeDetails'] : null;
+            $anyDisplayPref = $portSettings !== null || $nodeLabelPositions !== null || $sessionHiddenIds !== null || $vpnNodeDetails !== null;
+            if (is_array($positions) && count($positions) > 0) {
+                $restore = [
+                    // Cast to object so JSON-encodes as {} not [] when empty.
+                    'nodePositions' => (object) $positions,
+                    'zoom' => $state['zoom'] ?? null,
+                    'pan' => $state['pan'] ?? null,
+                    'portSettings' => $portSettings !== null ? (object) $portSettings : null,
+                    'nodeLabelPositions' => $nodeLabelPositions !== null ? (object) $nodeLabelPositions : null,
+                    'sessionHiddenIds' => $sessionHiddenIds,
+                    'vpnNodeDetails' => $vpnNodeDetails !== null ? (object) $vpnNodeDetails : null,
+                ];
+            } elseif ($anyDisplayPref) {
+                $restore = [
+                    'portSettings' => $portSettings !== null ? (object) $portSettings : null,
+                    'nodeLabelPositions' => $nodeLabelPositions !== null ? (object) $nodeLabelPositions : null,
+                    'sessionHiddenIds' => $sessionHiddenIds,
+                    'vpnNodeDetails' => $vpnNodeDetails !== null ? (object) $vpnNodeDetails : null,
+                ];
             }
         }
 
@@ -303,7 +336,10 @@ class Graph extends Component
             'types' => EquipmentType::cases(),
             'statuses' => EquipmentStatus::cases(),
             'allTags' => Tag::query()->orderBy('name')->get(),
-            'graph' => $this->graphData($svc),
+            'graph' => $graph,
+            'snapshot' => $snap,
+            'snapshotSince' => $snap !== null ? SnapshotNovelties::since($snap) : null,
+            'novelties' => $graph['novelties'] ?? null,
             'canEdit' => $canEdit,
             'minIconPx' => TopologyService::MIN_ICON_SIZE_PX,
             'maxIconPx' => TopologyService::MAX_ICON_SIZE_PX,

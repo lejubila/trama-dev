@@ -27,6 +27,17 @@ descritte in `docs/PHASE_*.md`.
   `POST /api/v1/equipment`. MCP: strumento `list_equipment_templates` e
   `template_id` in `create_equipment`.
 
+### Topologia e interfaccia
+
+- Riaprendo uno snapshot nella topologia live, un riquadro indica quanti
+  dispositivi e connessioni sono stati aggiunti dopo il salvataggio. I nuovi
+  sono evidenziati in verde, si possono nascondere e si possono includere
+  anche quando i filtri dello snapshot li escludono.
+- I dispositivi nuovi sulla mappa non si sovrappongono più tra loro o a
+  quelli esistenti.
+- Su schermi piccoli le tabelle scorrono in orizzontale invece di essere
+  tagliate.
+
 ### Sicurezza
 
 - Le immagini SVG caricate (icone, planimetrie, foto dei rack) e quelle
@@ -37,7 +48,7 @@ descritte in `docs/PHASE_*.md`.
 
 ### Aggiornamento
 
-Richiede `php artisan migrate` (4 nuove migration).
+Richiede `php artisan migrate` (4 nuove migration) e `npm run build`.
 
 ## [1.0.0] — 2026-12-17
 

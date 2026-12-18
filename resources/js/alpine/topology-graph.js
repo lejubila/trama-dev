@@ -137,6 +137,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
         init() {
             registerExtensions();
             this._root = this.$el;
+            this._publishAsOf(graph);
 
             this.cy = cytoscape({
                 container: this.$refs.cy,
@@ -205,7 +206,11 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             this._snapshotCaptureHandler = (evt) => {
                 const componentId = evt && evt.detail ? evt.detail.componentId : null;
                 if (!componentId) return;
+                // The highlight of the additions belongs to the old snapshot,
+                // not to the image of the new one.
+                this.cy.elements().addClass('no-highlight');
                 const dataUrl = this._buildPng();
+                this.cy.elements().removeClass('no-highlight');
                 if (!dataUrl) return;
                 const cmp = window.Livewire && window.Livewire.find ? window.Livewire.find(componentId) : null;
                 if (!cmp) return;
@@ -245,6 +250,10 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             ['includeHidden', 'hidePatchPanels', 'hideWifi', 'hideVpn',
                 'groupByRack', 'groupBySite', 'groupByRoom', 'groupByHypervisor']
                 .forEach((k) => this.$watch('$wire.' + k, refreshReconcile));
+            ['hideNew', 'newBeyondFilters'].forEach((k) => this.$watch('$wire.' + k, async () => {
+                await refreshReconcile();
+                this._fitIfOutside();
+            }));
         },
 
         destroy() {
@@ -266,6 +275,83 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             }
             if (window.cy && (window.cy === this.cy || (typeof window.cy.destroyed === 'function' && window.cy.destroyed()))) {
                 window.cy = null;
+            }
+        },
+
+        // Moment the canvas content refers to: stored in a saved snapshot so
+        // that later additions can be told apart when it is reopened.
+        _publishAsOf(g) {
+            window._topologyAsOf = (g && g.asOf) || null;
+        },
+
+        // Elements shown/hidden by the "added after the snapshot" switches may
+        // land outside the current view: bring everything back in only then.
+        _fitIfOutside() {
+            if (!this.cy) return;
+            const e = this.cy.extent();
+            const b = this.cy.elements(':visible').boundingBox();
+            if (b.x1 < e.x1 || b.y1 < e.y1 || b.x2 > e.x2 || b.y2 > e.y2) {
+                this.cy.fit(undefined, 30);
+            }
+        },
+
+        /**
+         * Give each unplaced leaf a free spot: beside the devices of its own
+         * group, or beside the node it's linked to; with neither, in a row
+         * under the map. Never on top of another node.
+         */
+        _placeNewNodes(nodes) {
+            const pending = nodes.filter((n) => !n.isParent());
+            if (pending.length === 0) return;
+            const pendingIds = new Set(pending.map((n) => n.id()));
+            const placed = this.cy.nodes().filter((n) => !n.isParent() && !pendingIds.has(n.id()));
+            const placedIds = new Set(placed.map((n) => n.id()));
+            const taken = placed.map((n) => ({ ...n.position() }));
+            const step = Math.max(90, this.globalIconSize * 2.2);
+
+            const isFree = (p) => taken.every((t) => Math.hypot(t.x - p.x, t.y - p.y) >= step * 0.9);
+            const freeSpot = (c) => {
+                if (isFree(c)) return c;
+                for (let ring = 1; ring <= 60; ring++) {
+                    const slots = ring * 8;
+                    for (let i = 0; i < slots; i++) {
+                        const a = (Math.PI * 2 * i) / slots + Math.PI / 4;
+                        const p = { x: Math.round(c.x + Math.cos(a) * ring * step), y: Math.round(c.y + Math.sin(a) * ring * step) };
+                        if (isFree(p)) return p;
+                    }
+                }
+                return c;
+            };
+            const place = (n, around) => {
+                const p = freeSpot(around);
+                n.position(p);
+                taken.push(p);
+                placedIds.add(n.id());
+            };
+            const anchorOf = (n) => {
+                const near = n.parent().nonempty() ? n.siblings() : n.neighborhood('node');
+                return near.filter((x) => placedIds.has(x.id())).first();
+            };
+
+            const row = {
+                x: taken.length ? Math.min(...taken.map((t) => t.x)) : 0,
+                y: taken.length ? Math.max(...taken.map((t) => t.y)) + step * 1.5 : 0,
+            };
+            let queue = pending;
+            while (queue.length > 0) {
+                const waiting = [];
+                queue.forEach((n) => {
+                    const anchor = anchorOf(n);
+                    if (anchor.nonempty()) place(n, { ...anchor.position() });
+                    else waiting.push(n);
+                });
+                if (waiting.length === queue.length) {
+                    // Nothing to lean on: start (or extend) the row below,
+                    // then let its neighbours and group gather around it.
+                    place(waiting.shift(), { ...row });
+                    row.x += step;
+                }
+                queue = waiting;
             }
         },
 
@@ -316,6 +402,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
         async _refresh({ skipLayout = false, reconcileInPlace = false } = {}) {
             // Ask the Livewire component for fresh data with the current filters.
             const data = await this.$wire.graphData();
+            this._publishAsOf(data);
 
             // Fast path for visual / grouping toggles: only the subset
             // of elements affected by the flag appears or disappears.
@@ -392,24 +479,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 // Minor delta OR major-with-compounds: keep existing positions
                 // verbatim and place each new node near a known neighbor;
                 // fallback to the bbox center of known positions with jitter.
-                if (newNodes.length > 0) {
-                    const xs = Object.values(prevPositions).map((p) => p.x);
-                    const ys = Object.values(prevPositions).map((p) => p.y);
-                    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-                    const cy_ = (Math.min(...ys) + Math.max(...ys)) / 2;
-                    newNodes.forEach((n, i) => {
-                        const neighbor = n.neighborhood('node').filter((x) => knownIds.has(x.id())).first();
-                        if (neighbor && neighbor.length) {
-                            const np = neighbor.position();
-                            n.position({ x: np.x + 40, y: np.y + 40 });
-                        } else {
-                            n.position({
-                                x: cx + (i % 5) * 30 - 60,
-                                y: cy_ + Math.floor(i / 5) * 30 - 60,
-                            });
-                        }
-                    });
-                }
+                this._placeNewNodes(newNodes);
                 // Mark layoutRanOnce so a manual layout-change later doesn't
                 // randomize from scratch.
                 this._layoutRanOnce = true;
@@ -492,41 +562,6 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             });
             if (toAdd.length > 0) this.cy.add(toAdd);
 
-            // 1b) Position brand-new leaves near a known neighbour;
-            // fall back to the bbox centre of known positions when
-            // no neighbour is mapped yet. Compound parents are not
-            // touched: Cytoscape sizes them from their children.
-            if (addedLeafIds.length > 0) {
-                const knownIds = new Set(Object.keys(prevPositions));
-                const xs = Object.values(prevPositions).map((p) => p.x);
-                const ys = Object.values(prevPositions).map((p) => p.y);
-                const cx = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
-                const cy_ = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
-                addedLeafIds.forEach((id, i) => {
-                    const node = this.cy.getElementById(id);
-                    if (node.length === 0 || node.isParent()) return;
-                    // Prefer the cached previous position: a Wi-Fi
-                    // or VPN node that was just hidden lives in
-                    // _positionsCache and should reappear exactly
-                    // where the user left it.
-                    const cached = this._positionsCache[id];
-                    if (cached) {
-                        node.position({ x: cached.x, y: cached.y });
-                        return;
-                    }
-                    const neighbor = node.neighborhood('node').filter((x) => knownIds.has(x.id())).first();
-                    if (neighbor && neighbor.length) {
-                        const np = neighbor.position();
-                        node.position({ x: np.x + 40, y: np.y + 40 });
-                    } else {
-                        node.position({
-                            x: cx + (i % 5) * 30 - 60,
-                            y: cy_ + Math.floor(i / 5) * 30 - 60,
-                        });
-                    }
-                });
-            }
-
             // 2) Re-parent any leaf whose compound assignment changed.
             // node.move({ parent }) preserves the absolute position,
             // which is exactly what we want for a zero-shift toggle.
@@ -573,6 +608,19 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 }
             });
             if (edgesToAdd.length > 0) this.cy.add(edgesToAdd);
+
+            // 4b) Position the added leaves, now that their links exist.
+            // Cached position first: a node that was just hidden reappears
+            // exactly where the user left it.
+            const unplaced = [];
+            addedLeafIds.forEach((id) => {
+                const node = this.cy.getElementById(id);
+                if (node.length === 0 || node.isParent()) return;
+                const cached = this._positionsCache[id];
+                if (cached) node.position({ x: cached.x, y: cached.y });
+                else unplaced.push(node);
+            });
+            this._placeNewNodes(unplaced);
 
             // 5) Reapply visual adornments. No layout, no fit.
             this._applyIconSizes();
@@ -628,31 +676,10 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 }
             });
 
-            // 2) compute bbox center of known positions for new-node fallback.
-            const xs = knownIds.map((id) => Number(positions[id][0]));
-            const ys = knownIds.map((id) => Number(positions[id][1]));
-            const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-            const cy_ = (Math.min(...ys) + Math.max(...ys)) / 2;
+            // 2) nodes the snapshot doesn't know: added (or let in) since.
+            this._placeNewNodes(this.cy.nodes().filter((n) => !known.has(n.id())).toArray());
 
-            // 3) nodes not in the saved set: place near a known neighbor when
-            // possible, else near bbox center with a small grid jitter.
-            let unknownIdx = 0;
-            this.cy.nodes().forEach((n) => {
-                if (n.isParent() || known.has(n.id())) return;
-                const neighbor = n.neighborhood('node').filter((x) => known.has(x.id())).first();
-                if (neighbor && neighbor.length) {
-                    const np = neighbor.position();
-                    n.position({ x: np.x + 40, y: np.y + 40 });
-                } else {
-                    const i = unknownIdx++;
-                    n.position({
-                        x: cx + (i % 5) * 30 - 60,
-                        y: cy_ + Math.floor(i / 5) * 30 - 60,
-                    });
-                }
-            });
-
-            // 4) restore viewport faithfully. Children are kept at their exact
+            // 3) restore viewport faithfully. Children are kept at their exact
             // saved coordinates (no compression), so the saved zoom + pan
             // reproduce the original framing — including when group-by-rack is
             // active and the canvas holds compound parents. Fall back to fit()
@@ -1560,6 +1587,19 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                         'text-background-opacity': 0.85,
                         'text-background-padding': 2,
                     },
+                },
+                {
+                    // Added after the reopened snapshot was saved.
+                    selector: 'node[?isNew]',
+                    style: { 'underlay-color': '#22c55e', 'underlay-opacity': 0.45, 'underlay-padding': 9, 'underlay-shape': 'ellipse' },
+                },
+                {
+                    selector: 'edge[?isNew]',
+                    style: { 'underlay-color': '#22c55e', 'underlay-opacity': 0.4, 'underlay-padding': 5 },
+                },
+                {
+                    selector: '.no-highlight',
+                    style: { 'underlay-opacity': 0 },
                 },
                 {
                     selector: 'node:selected',

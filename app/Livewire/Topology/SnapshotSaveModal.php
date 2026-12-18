@@ -8,10 +8,12 @@ use App\Livewire\Concerns\NotifiesGuide;
 use App\Models\TopologySnapshot;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Throwable;
 
 class SnapshotSaveModal extends Component
 {
@@ -126,6 +128,8 @@ class SnapshotSaveModal extends Component
         $path = "topology-snapshots/{$tenantId}/".Str::uuid().'.png';
         Storage::disk('public')->put($path, $bytes);
 
+        $viewState = [...$this->viewState, 'savedAt' => $this->savedAt()->toIso8601String()];
+
         if ($isOverwrite) {
             /** @var TopologySnapshot $snap */
             $snap = TopologySnapshot::query()->findOrFail($this->overwriteId);
@@ -138,7 +142,7 @@ class SnapshotSaveModal extends Component
                 'description' => $this->description !== '' ? $this->description : null,
                 'snapshot_date' => $this->snapshotDate,
                 'image_path' => $path,
-                'view_state' => $this->viewState,
+                'view_state' => $viewState,
             ]);
 
             if ($oldPath !== '' && $oldPath !== $path && Storage::disk('public')->exists($oldPath)) {
@@ -154,7 +158,7 @@ class SnapshotSaveModal extends Component
                 'description' => $this->description !== '' ? $this->description : null,
                 'snapshot_date' => $this->snapshotDate,
                 'image_path' => $path,
-                'view_state' => $this->viewState,
+                'view_state' => $viewState,
                 'created_by' => auth()->id(),
             ]);
 
@@ -166,6 +170,22 @@ class SnapshotSaveModal extends Component
         $this->dispatch('toast', type: 'success', message: $message);
 
         return $this->redirectRoute('topology.snapshots.show', $snap, navigate: true);
+    }
+
+    /**
+     * When the graph being saved was loaded (sent by the page, which may have
+     * been open for a while): what was added later isn't in the snapshot.
+     */
+    private function savedAt(): Carbon
+    {
+        $sent = $this->viewState['savedAt'] ?? null;
+        try {
+            $at = is_string($sent) && $sent !== '' ? Carbon::parse($sent) : now();
+        } catch (Throwable) {
+            $at = now();
+        }
+
+        return $at->isFuture() ? now() : $at;
     }
 
     public function render(): View
