@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ConnectionController;
 use App\Http\Controllers\Api\V1\EquipmentController;
+use App\Http\Controllers\Api\V1\EquipmentTemplateController;
 use App\Http\Controllers\Api\V1\NetworkInterfaceController;
 use App\Http\Controllers\Api\V1\RackController;
 use App\Http\Controllers\Api\V1\RoomController;
@@ -40,6 +41,10 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'tenant.required', 'token.abili
     Route::apiResource('sites', SiteController::class)->names('sites');
     Route::apiResource('sites.rooms', RoomController::class)->names('sites.rooms');
     Route::apiResource('rooms.racks', RackController::class)->shallow()->names('racks');
+    Route::get('equipment-templates', [EquipmentTemplateController::class, 'index'])->name('equipment-templates.index');
+    Route::get('equipment-templates/{equipment_template}', [EquipmentTemplateController::class, 'show'])
+        ->whereNumber('equipment_template')
+        ->name('equipment-templates.show');
     Route::apiResource('equipment', EquipmentController::class)->parameters(['equipment' => 'equipment'])->names('equipment');
     Route::apiResource('equipment.interfaces', NetworkInterfaceController::class)
         ->parameters(['equipment' => 'equipment', 'interfaces' => 'interface'])

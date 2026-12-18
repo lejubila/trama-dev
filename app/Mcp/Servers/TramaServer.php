@@ -29,6 +29,7 @@ use App\Mcp\Tools\GetVpn;
 use App\Mcp\Tools\GetWifiNetwork;
 use App\Mcp\Tools\ListConnections;
 use App\Mcp\Tools\ListEquipment;
+use App\Mcp\Tools\ListEquipmentTemplates;
 use App\Mcp\Tools\ListRacks;
 use App\Mcp\Tools\ListRooms;
 use App\Mcp\Tools\ListSites;
@@ -70,6 +71,8 @@ class TramaServer extends Server
           token can access a single customer).
         - Use search / list_* / get_* to find ids before changing anything; never guess ids.
         - get_equipment shows every port and what it is cabled to; get_rack shows free rack units.
+        - Before creating a device, check list_equipment_templates: a matching template creates it with all
+          its ports in one call (create_equipment with template_id) instead of adding them one by one.
         - For deletions and disconnections, ask the user to confirm first.
         - A tool may answer with an error explaining a missing permission or invalid data: report it to the
           user instead of retrying blindly.
@@ -87,6 +90,7 @@ class TramaServer extends Server
         GetRack::class,
         ListEquipment::class,
         GetEquipment::class,
+        ListEquipmentTemplates::class,
         ListConnections::class,
         GetTopology::class,
         ListWifiNetworks::class,

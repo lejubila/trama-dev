@@ -39,6 +39,7 @@ class EquipmentResource extends JsonResource
                 ] : null,
                 'room_id' => $this->room_id,
                 'host_equipment_id' => $this->host_equipment_id,
+                'template_id' => $this->template_id,
                 'status' => $this->status?->value,
                 'management_ip' => $this->management_ip,
                 'description' => $this->description,

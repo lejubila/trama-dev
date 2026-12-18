@@ -57,6 +57,8 @@ final class TokenAbilities
         'sites.rooms' => 'rooms',
         'racks' => 'racks',
         'equipment' => 'equipment',
+        // Reading templates is part of creating devices: same ability.
+        'equipment-templates' => 'equipment',
         'interfaces' => 'interfaces',
         'connections' => 'connections',
         'topology' => 'topology',

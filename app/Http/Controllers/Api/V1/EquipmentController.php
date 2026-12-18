@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Templates\CreateEquipmentFromTemplate;
 use App\Enums\EquipmentType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\EquipmentRequest;
 use App\Http\Resources\EquipmentResource;
 use App\Models\Equipment;
+use App\Models\EquipmentTemplate;
 use App\Models\Rack;
 use App\Models\Room;
 use App\Services\RackPlacementService;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -71,14 +74,67 @@ class EquipmentController extends Controller
         return EquipmentResource::collection($query->paginate($perPage));
     }
 
-    public function store(EquipmentRequest $request, RackPlacementService $placement): EquipmentResource
+    /**
+     * @OA\Post(
+     *   path="/v1/equipment",
+     *   tags={"Equipment"},
+     *   summary="Crea un dispositivo, eventualmente da un template",
+     *   description="Con template_id il dispositivo nasce con le interfacce del template; tipo, produttore, modello e altezza in U vengono dal template se non indicati.",
+     *   security={{"sanctum":{}}},
+     *
+     *   @OA\Parameter(ref="#/components/parameters/TenantHeader"),
+     *
+     *   @OA\RequestBody(required=true, @OA\JsonContent(
+     *     required={"name"},
+     *
+     *     @OA\Property(property="name", type="string"),
+     *     @OA\Property(property="type", type="string", description="Obbligatorio senza template_id"),
+     *     @OA\Property(property="template_id", type="integer", description="Da GET /v1/equipment-templates")
+     *   )),
+     *
+     *   @OA\Response(response=201, description="Creato"),
+     *   @OA\Response(response=422, description="Dati non validi o template non disponibile")
+     * )
+     */
+    public function store(EquipmentRequest $request, RackPlacementService $placement, CreateEquipmentFromTemplate $fromTemplate): EquipmentResource
     {
-        $data = $this->withRoom($this->withHost($request->validated(), null), null);
+        $data = $request->validated();
+        $template = $this->template($data);
+        $data = $this->withRoom($this->withHost($data, null), null);
         $this->ensurePlacement($data, $placement);
 
-        $equipment = Equipment::create($data);
+        if ($template === null) {
+            return new EquipmentResource(Equipment::create($data));
+        }
 
-        return new EquipmentResource($equipment);
+        return new EquipmentResource($fromTemplate->execute($template, $data)->load('interfaces'));
+    }
+
+    /**
+     * Takes `template_id` out of the payload and lets the template fill
+     * what the caller left out, as the web form does.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function template(array &$data): ?EquipmentTemplate
+    {
+        $id = $data['template_id'] ?? null;
+        unset($data['template_id']);
+        if ($id === null) {
+            return null;
+        }
+
+        $template = EquipmentTemplate::query()->visibleTo(TenantContext::id())->find($id);
+        if ($template === null || ! (request()->user()?->can('use', $template) ?? false)) {
+            throw ValidationException::withMessages(['template_id' => __('templates.err_template_unavailable')]);
+        }
+
+        $data['type'] ??= $template->type->value;
+        $data['vendor'] ??= $template->vendor;
+        $data['model'] ??= $template->model;
+        $data['position_u_height'] ??= $template->position_u_height;
+
+        return $template;
     }
 
     public function show(Equipment $equipment): EquipmentResource

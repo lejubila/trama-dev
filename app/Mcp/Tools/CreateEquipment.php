@@ -15,7 +15,7 @@ class CreateEquipment extends TramaTool
 {
     protected string $name = 'create_equipment';
 
-    protected string $description = 'Create a device. To mount it in a rack pass rack_id, u_start and u_height (check free units with get_rack first); to place it in a room without a rack pass room_id; otherwise it is created without a location. A virtual machine needs host_equipment_id (its hypervisor).';
+    protected string $description = 'Create a device. To mount it in a rack pass rack_id, u_start and u_height (check free units with get_rack first); to place it in a room without a rack pass room_id; otherwise it is created without a location. A virtual machine needs host_equipment_id (its hypervisor). With template_id (see list_equipment_templates) the device is created with all the template\'s ports, and type, vendor, model and u_height default to the template\'s.';
 
     protected string $ability = 'equipment:create';
 
@@ -23,7 +23,8 @@ class CreateEquipment extends TramaTool
     {
         return [
             'name' => $schema->string()->max(150)->required(),
-            'type' => $schema->string()->enum(EquipmentType::class)->required(),
+            'type' => $schema->string()->enum(EquipmentType::class)->description('Required unless template_id is given.'),
+            'template_id' => $schema->integer()->description('Device template to start from (list_equipment_templates). Explicit arguments override the template.'),
             'vendor' => $schema->string(),
             'model' => $schema->string(),
             'serial' => $schema->string(),

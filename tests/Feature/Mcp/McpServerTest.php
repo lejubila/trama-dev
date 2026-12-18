@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Livewire\Settings\ApiTokens;
 use App\Models\Connection;
 use App\Models\Equipment;
+use App\Models\EquipmentTemplate;
 use App\Models\Rack;
 use App\Models\Room;
 use App\Models\Site;
@@ -91,10 +92,10 @@ it('is disabled in demo mode', function (): void {
 it('lists only the tools the token can use', function (): void {
     ['token' => $token] = tokenWith([TokenAbilities::MCP, 'equipment:read']);
 
-    expect(mcpToolNames($token))->toBe(['search', 'list_equipment', 'get_equipment']);
+    expect(mcpToolNames($token))->toBe(['search', 'list_equipment', 'get_equipment', 'list_equipment_templates']);
 
     ['token' => $all] = tokenWith([TokenAbilities::MCP, ...TokenAbilities::all()]);
-    expect(mcpToolNames($all))->toHaveCount(35)->toContain('create_equipment', 'delete_vpn', 'get_topology');
+    expect(mcpToolNames($all))->toHaveCount(36)->toContain('create_equipment', 'delete_vpn', 'get_topology');
 });
 
 it('refuses tools the token cannot see', function (): void {
@@ -139,6 +140,21 @@ it('creates a device through the API bridge, with audit', function (): void {
     $eq = Equipment::withoutGlobalScopes()->where('name', 'SW-MCP')->sole();
     expect($eq->tenant_id)->toBe($tenant->getKey())
         ->and(Audit::query()->where('auditable_type', Equipment::class)->where('auditable_id', $eq->id)->exists())->toBeTrue();
+});
+
+it('lists templates and creates a device from one with all its ports', function (): void {
+    ['token' => $token, 'tenant' => $tenant] = tokenWith([TokenAbilities::MCP, 'equipment:create', 'equipment:read']);
+    $template = EquipmentTemplate::factory()->withPorts(8)->create(['name' => 'SW-8P', 'type' => EquipmentType::Switch, 'vendor' => 'Netgear']);
+
+    [$err, $list] = mcpTool($token, 'list_equipment_templates', ['tenant_id' => $tenant->getKey(), 'query' => 'netgear']);
+    expect($err)->toBeFalse()->and($list['data'][0]['id'])->toBe($template->id);
+
+    [$err, $one] = mcpTool($token, 'list_equipment_templates', ['tenant_id' => $tenant->getKey(), 'template_id' => $template->id]);
+    expect($err)->toBeFalse()->and($one['data']['interfaces'])->toHaveCount(8);
+
+    [$err, $eq] = mcpTool($token, 'create_equipment', ['tenant_id' => $tenant->getKey(), 'name' => 'SW-FLOOR1', 'template_id' => $template->id]);
+    expect($err)->toBeFalse()->and($eq['data']['kind'])->toBe('switch');
+    expect(Equipment::withoutGlobalScopes()->where('name', 'SW-FLOOR1')->sole()->interfaces()->withoutGlobalScopes()->count())->toBe(8);
 });
 
 it('reports API validation errors to the model', function (): void {
