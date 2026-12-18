@@ -8,6 +8,7 @@ use App\Actions\Tenancy\CreateTenant;
 use App\Models\Import;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\SvgSanitizer;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -35,6 +36,9 @@ class TenantArchiveImporter
     /** @var array<string, list<string>> */
     private array $columns = [];
 
+    /** @var list<string> archive paths left out because they weren't safe to serve */
+    private array $droppedFiles = [];
+
     public function __construct(private readonly CreateTenant $createTenant) {}
 
     /**
@@ -44,6 +48,7 @@ class TenantArchiveImporter
     {
         $this->maps = [];
         $this->writtenFiles = [];
+        $this->droppedFiles = [];
         $previousTenant = TenantContext::id();
 
         try {
@@ -66,6 +71,7 @@ class TenantArchiveImporter
                     'summary' => [
                         'created' => array_sum(array_map('count', $this->maps)),
                         'errors' => [],
+                        'dropped_files' => $this->droppedFiles,
                         'source' => [
                             'name' => $archive->tenant()['name'],
                             'slug' => $archive->tenant()['slug'],
@@ -232,6 +238,16 @@ class TenantArchiveImporter
         $contents = $archive->fileContents($path);
         if ($contents === null) {
             return null;
+        }
+        // An archive can come from anywhere: SVGs get the same treatment as
+        // uploads, and one that can't be cleaned is left out (column = null).
+        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'svg') {
+            $contents = SvgSanitizer::sanitize($contents);
+            if ($contents === null) {
+                $this->droppedFiles[] = $path;
+
+                return null;
+            }
         }
 
         $segments = explode('/', $path);

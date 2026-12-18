@@ -405,3 +405,22 @@ it('drops equipment.template_id on export and on import', function (): void {
 
     expect(DB::table('equipment')->where('tenant_id', $new->getKey())->whereNotNull('template_id')->count())->toBe(0);
 });
+
+it('sanitises SVG files from the archive and leaves out the ones that cannot be cleaned', function (): void {
+    $s = buildFullTenant();
+    $tid = $s['tenant']->getKey();
+    $disk = Storage::disk('public');
+    $disk->put("icons/{$tid}/racks/evil.svg", '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><rect width="1" height="1"/></svg>');
+    $disk->put("icons/{$tid}/racks/broken.svg", '<!DOCTYPE svg [<!ENTITY x "y">]><svg>&x;</svg>');
+    Rack::factory()->create(['room_id' => $s['rack']->room_id, 'name' => 'EVIL', 'icon_path' => "icons/{$tid}/racks/evil.svg"]);
+    Rack::factory()->create(['room_id' => $s['rack']->room_id, 'name' => 'BROKEN', 'icon_path' => "icons/{$tid}/racks/broken.svg"]);
+
+    $new = app(TenantArchiveImporter::class)->import(exportAndRead($s['tenant']), $s['user'], ['name' => 'Copia', 'slug' => 'copia', 'domain' => null]);
+
+    $evil = DB::table('racks')->where('tenant_id', $new->getKey())->where('name', 'EVIL')->value('icon_path');
+    expect($disk->get($evil))->toContain('<rect')->not->toContain('alert')
+        ->and(DB::table('racks')->where('tenant_id', $new->getKey())->where('name', 'BROKEN')->value('icon_path'))->toBeNull();
+
+    $summary = json_decode((string) DB::table('imports')->where('tenant_id', $new->getKey())->value('summary'), true);
+    expect($summary['dropped_files'])->toBe(["icons/{$tid}/racks/broken.svg"]);
+});
