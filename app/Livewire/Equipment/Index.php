@@ -21,6 +21,7 @@ use App\Models\Room;
 use App\Models\Site;
 use App\Models\Tag;
 use App\Services\RackPlacementService;
+use App\Support\ImageUploadStore;
 use App\Validation\TenantExists;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -519,7 +520,7 @@ class Index extends Component
 
     private function storeIcon(TemporaryUploadedFile $file, ?string $previousPath, int $tenantId): string
     {
-        $path = $file->store("icons/{$tenantId}/equipment", 'public');
+        $path = ImageUploadStore::store($file, "icons/{$tenantId}/equipment", 'iconUpload');
 
         if ($previousPath !== null && $previousPath !== $path) {
             Storage::disk('public')->delete($previousPath);

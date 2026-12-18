@@ -72,6 +72,7 @@ return [
     ],
     'hex_color' => 'The :attribute field must be a valid hexadecimal color.',
     'image' => 'The :attribute field must be an image.',
+    'svg_unsafe' => 'The SVG cannot be used: it must be a valid SVG, without XML entities and no larger than 1 MB.',
     'in' => 'The selected :attribute is invalid.',
     'in_array' => 'The :attribute field must exist in :other.',
     'integer' => 'The :attribute field must be an integer.',

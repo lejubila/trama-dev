@@ -7,6 +7,7 @@ namespace App\Livewire\Icons;
 use App\Enums\EquipmentType;
 use App\Models\DeviceIcon;
 use App\Models\Tenant;
+use App\Support\ImageUploadStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
@@ -66,7 +67,7 @@ class Index extends Component
         $this->validate(["globalUpload.$kind" => 'image|max:5120']);
 
         $existing = DeviceIcon::query()->whereNull('tenant_id')->where('kind', $kind)->first();
-        $path = $file->store('icons/global', 'public');
+        $path = ImageUploadStore::store($file, 'icons/global', "globalUpload.$kind");
         if ($existing !== null && $existing->image_path !== $path) {
             Storage::disk('public')->delete($existing->image_path);
         }
@@ -102,7 +103,7 @@ class Index extends Component
         $this->validate(["tenantUpload.$kind" => 'image|max:5120']);
 
         $existing = DeviceIcon::query()->where('tenant_id', $tenantId)->where('kind', $kind)->first();
-        $path = $file->store("icons/{$tenantId}", 'public');
+        $path = ImageUploadStore::store($file, "icons/{$tenantId}", "tenantUpload.$kind");
         if ($existing !== null && $existing->image_path !== $path) {
             Storage::disk('public')->delete($existing->image_path);
         }

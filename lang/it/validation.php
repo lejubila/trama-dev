@@ -71,6 +71,7 @@ return [
     ],
     'hex_color' => 'Il campo :attribute deve essere un colore esadecimale valido.',
     'image' => 'Il campo :attribute deve essere un\'immagine.',
+    'svg_unsafe' => 'L\'SVG non è utilizzabile: deve essere un SVG valido, senza entità XML e non più grande di 1 MB.',
     'in' => 'Il valore selezionato per :attribute non è valido.',
     'in_array' => 'Il campo :attribute deve esistere in :other.',
     'integer' => 'Il campo :attribute deve essere un numero intero.',

@@ -6,6 +6,7 @@ namespace App\Livewire\Racks;
 
 use App\Models\Rack;
 use App\Models\RackPhoto;
+use App\Support\ImageUploadStore;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,7 @@ class Photos extends Component
         try {
             DB::transaction(function () use (&$storedPaths, $tenantId, $rackId, $userId): void {
                 foreach ($this->newPhotos as $file) {
-                    $path = $file->store("rack-photos/{$tenantId}/{$rackId}", 'public');
+                    $path = ImageUploadStore::store($file, "rack-photos/{$tenantId}/{$rackId}", 'newPhotos');
                     $storedPaths[] = $path;
                     RackPhoto::create([
                         'rack_id' => $rackId,

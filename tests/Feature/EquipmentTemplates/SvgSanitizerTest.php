@@ -55,3 +55,17 @@ it('refuses DTDs, entities, non-SVG and broken XML', function (string $input): v
     'broken' => ['<svg><rect></svg'],
     'empty' => [''],
 ]);
+
+it('accepts the public DOCTYPE editors write but refuses an internal subset', function (): void {
+    $public = '<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
+    $subset = '<!DOCTYPE svg [<!ELEMENT svg ANY>]><svg xmlns="http://www.w3.org/2000/svg"/>';
+
+    expect(SvgSanitizer::sanitize($public))->toContain('<rect')->not->toContain('DOCTYPE')
+        ->and(SvgSanitizer::sanitize($subset))->toBeNull();
+});
+
+it('unwraps links, keeping what they draw', function (): void {
+    $out = SvgSanitizer::sanitize('<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:x()"><g><a href="https://evil"><rect width="1" height="1" onclick="x()"/></a></g></a></svg>');
+
+    expect($out)->toContain('<g><rect width="1" height="1"/></g>')->not->toContain('<a')->not->toContain('evil');
+});

@@ -14,6 +14,7 @@ use App\Models\Equipment;
 use App\Models\Rack;
 use App\Models\Tag;
 use App\Services\RackPlacementService;
+use App\Support\ImageUploadStore;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -181,7 +182,7 @@ class Elevation extends Component
 
         if ($this->iconUpload instanceof TemporaryUploadedFile) {
             $equipment->update([
-                'icon_path' => $this->iconUpload->store("icons/{$equipment->tenant_id}/equipment", 'public'),
+                'icon_path' => ImageUploadStore::store($this->iconUpload, "icons/{$equipment->tenant_id}/equipment", 'iconUpload'),
             ]);
         }
 

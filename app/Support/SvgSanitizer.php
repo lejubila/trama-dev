@@ -10,7 +10,8 @@ use DOMElement;
 use DOMNode;
 
 /**
- * Allow-list sanitizer for SVG icons coming from outside (template packages).
+ * Allow-list sanitizer for every SVG the app stores: uploads, template
+ * packages and customer archives.
  *
  * An SVG is an XML document that can carry scripts, event handlers and
  * external links; served from /storage it would run on our origin. Only
@@ -52,8 +53,14 @@ final class SvgSanitizer
         if ($svg === '' || strlen($svg) > self::MAX_BYTES) {
             return null;
         }
-        // DTDs are how entity expansion / XXE attacks get in: refuse them outright.
-        if (preg_match('/<!DOCTYPE|<!ENTITY/i', $svg) === 1) {
+        // Entities are how expansion / XXE attacks get in: refuse any internal
+        // subset. A plain public DOCTYPE (as Illustrator/Inkscape write it) is
+        // harmless and simply dropped.
+        if (preg_match('/<!ENTITY/i', $svg) === 1) {
+            return null;
+        }
+        $svg = (string) preg_replace('/<!DOCTYPE[^\[>]*>/i', '', $svg);
+        if (stripos($svg, '<!DOCTYPE') !== false) {
             return null;
         }
 
@@ -87,8 +94,18 @@ final class SvgSanitizer
         foreach (iterator_to_array($element->childNodes) as $child) {
             /** @var DOMNode $child */
             if ($child instanceof DOMElement) {
-                if (in_array(strtolower($child->localName ?? ''), self::ELEMENTS, true)) {
+                $tag = strtolower($child->localName ?? '');
+                if (in_array($tag, self::ELEMENTS, true)) {
                     self::clean($child);
+                } elseif ($tag === 'a') {
+                    // A link is only a wrapper: keep what it draws, lose the link.
+                    while ($child->firstChild !== null) {
+                        $element->insertBefore($child->firstChild, $child);
+                    }
+                    $element->removeChild($child);
+                    self::clean($element);
+
+                    return;
                 } else {
                     $element->removeChild($child);
                 }

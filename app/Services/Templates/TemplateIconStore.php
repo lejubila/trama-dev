@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Templates;
 
+use App\Support\ImageUploadStore;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -19,7 +20,7 @@ final class TemplateIconStore
 
     public function store(UploadedFile $file, ?string $previous = null): string
     {
-        $path = $file->store(self::DIR, 'public');
+        $path = ImageUploadStore::store($file, self::DIR, 'iconUpload');
         $this->delete($previous !== $path ? $previous : null);
 
         return $path;

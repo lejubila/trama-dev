@@ -7,6 +7,7 @@ namespace App\Livewire\Sites;
 use App\Livewire\Concerns\NotifiesGuide;
 use App\Models\Room;
 use App\Models\Site;
+use App\Support\ImageUploadStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
@@ -155,7 +156,7 @@ class Show extends Component
     private function storeFloorPlan(TemporaryUploadedFile $file, ?string $previousPath): string
     {
         $tenantId = (int) ($this->site->tenant_id ?? 0);
-        $path = $file->store("floor-plans/{$tenantId}", 'public');
+        $path = ImageUploadStore::store($file, "floor-plans/{$tenantId}", 'roomFloorPlan');
 
         if ($previousPath !== null && $previousPath !== $path) {
             Storage::disk('public')->delete($previousPath);

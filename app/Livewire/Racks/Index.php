@@ -9,6 +9,7 @@ use App\Livewire\Concerns\NotifiesGuide;
 use App\Livewire\Concerns\RemembersFilters;
 use App\Models\Rack;
 use App\Models\Room;
+use App\Support\ImageUploadStore;
 use App\Validation\TenantExists;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
@@ -213,7 +214,7 @@ class Index extends Component
 
     private function storeIcon(TemporaryUploadedFile $file, ?string $previousPath, int $tenantId): string
     {
-        $path = $file->store("icons/{$tenantId}/racks", 'public');
+        $path = ImageUploadStore::store($file, "icons/{$tenantId}/racks", 'iconUpload');
 
         if ($previousPath !== null && $previousPath !== $path) {
             Storage::disk('public')->delete($previousPath);
