@@ -247,6 +247,8 @@
         <livewire:topology.snapshot-save-modal />
     @endif
 
+    {{-- The minimum height is also in the markup: the map measures itself
+         before Alpine applies :class. --}}
     <div
         data-guide="topology.canvas"
         x-data="topologyGraph({
@@ -256,13 +258,13 @@
             restore: @js($restore ?? null),
         })"
         wire:ignore
-        :class="fs ? '' : 'min-h-[26rem]'"
-        class="flex-1 relative bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden"
+        :class="{ 'min-h-[26rem]': ! fs }"
+        class="min-h-[26rem] flex-1 relative bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md overflow-hidden"
     >
         <div x-ref="cy" class="absolute inset-0"></div>
         {{-- Cable being pulled from one device to another. --}}
         <svg x-ref="pull" aria-hidden="true" class="pointer-events-none absolute inset-0 z-10 h-full w-full"><line stroke="#4F46E5" stroke-width="3" stroke-linecap="round" visibility="hidden" /></svg>
-        <p x-show="linking" x-cloak role="status" class="pointer-events-none absolute inset-x-2 bottom-3 z-20 mx-auto w-fit max-w-full rounded bg-indigo-600 px-3 py-2 text-center text-xs text-white shadow"
+        <p x-show="linking" x-cloak data-guide="topology.link-hint" role="status" class="pointer-events-none absolute inset-x-2 bottom-3 z-20 mx-auto w-fit max-w-full rounded bg-indigo-600 px-3 py-2 text-center text-xs text-white shadow"
            x-text="linkFrom ? @js(__('topology.link_second')).replace(':name', linkFrom.name) : @js(__('topology.link_first'))"></p>
 
         {{-- Toggle filtri: visibile solo a schermo intero, ancorato in alto a
@@ -294,6 +296,7 @@
                     <button
                         type="button"
                         data-link-mode
+                        data-guide="topology.link-mode"
                         @click="$dispatch('topology-toggle-linking')"
                         :aria-pressed="linking"
                         :class="linking ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600'"

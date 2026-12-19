@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Connections\Concerns;
 
 use App\Actions\Connections\ConnectInSeries;
+use App\Livewire\Concerns\NotifiesGuide;
 use App\Models\Connection;
 use App\Models\NetworkInterface;
 use App\Models\Tag;
@@ -25,7 +26,7 @@ use Livewire\Attributes\Locked;
  */
 trait PatchesPorts
 {
-    use EditsCable, RemovesCables;
+    use EditsCable, NotifiesGuide, RemovesCables;
 
     /** Ends of the cable being created; null when the dialog is closed. */
     #[Locked]
@@ -167,6 +168,7 @@ trait PatchesPorts
             }
 
             $this->rememberCable($a);
+            $this->guideCreated('connection', $connection);
             $message = __('connections.toast_created');
         }
 
@@ -205,7 +207,7 @@ trait PatchesPorts
             // The label follows the row, so skipping a port leaves a gap
             // instead of shifting the numbers after it.
             $pairs = array_map(fn (array $row, int $i): array => ['from' => $row['from'], 'to' => $row['to'], 'label' => $labels[$i] ?? null], $chosen, array_keys($chosen));
-            $inSeries->execute($pairs, $this->cableAttributes(), $this->selectedTagIds);
+            $created = $inSeries->execute($pairs, $this->cableAttributes(), $this->selectedTagIds);
         } catch (InvalidArgumentException) {
             // Taken by somebody else meanwhile: show it, and leave it out.
             $this->updatedCount($count);
@@ -215,6 +217,7 @@ trait PatchesPorts
         }
 
         $this->rememberCable($rows[0]['from']);
+        $this->guideCreated('connection', $created[0]);
         $this->closeCable();
         $this->dispatch('cables-changed');
         $this->dispatch('toast', type: 'success', message: trans_choice('connections.series_created', count($pairs), ['count' => count($pairs)]));

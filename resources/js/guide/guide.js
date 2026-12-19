@@ -23,7 +23,7 @@ const GONE_MS = 1200;
 
 // Runtime handles kept out of the Alpine store: reactive proxies around
 // driver.js and DOM nodes would break identity checks.
-const rt = { driver: null, current: null, timers: [], runId: 0 };
+const rt = { driver: null, current: null, timers: [], runId: 0, lastNonce: null, roomy: null };
 
 function storageGet(key) {
     try {
@@ -91,7 +91,10 @@ export default function guideStore() {
 
             document.addEventListener('livewire:navigated', () => this.refresh());
             const hookLivewire = () => {
-                window.Livewire.on('guide-created', (payload) => this.onCreated(payload));
+                window.Livewire.on('guide-created', (payload) => {
+                    rt.lastNonce = payload?.nonce ?? rt.lastNonce;
+                    this.onCreated(payload);
+                });
                 // A Livewire re-render can strip driver.js's classes from the
                 // highlighted element (or replace it): highlight it again.
                 window.Livewire.hook('commit', ({ succeed }) => {
@@ -124,8 +127,10 @@ export default function guideStore() {
             if (!this.config?.tours?.[tourId]) return;
             this.menuOpen = false;
             this.offerVisible = false;
-            const stale = this.config.lastCreated?.nonce;
-            this.state = { tourId, step: 0, ctx, full, seen: stale ? [stale] : [], skipped: [], navigatedFor: null };
+            // Creations that came before this tour must not advance it. One made
+            // on this page is still in the session and comes back with the next.
+            const stale = [this.config.lastCreated?.nonce, rt.lastNonce].filter(Boolean);
+            this.state = { tourId, step: 0, ctx, full, seen: stale, skipped: [], navigatedFor: null };
             this.persist();
             this.runStep();
         },
@@ -542,9 +547,30 @@ export default function guideStore() {
             });
             const best = corners.reduce((a, b) => (b.area < a.area ? b : a)).c;
             place(Object.fromEntries(Object.entries(best).map(([k, v]) => [k, `${v}px`])));
+            if ('bottom' in best) this.makeRoom(el, p.height + 2 * pad);
+        },
+
+        // On a phone the popover lies over the end of the target, where forms
+        // have their save button: let it scroll clear of the popover. An
+        // element filling its container (the map) would only shrink instead.
+        makeRoom(el, height) {
+            if (rt.roomy === el && el.style.marginBottom !== '') return;
+            if (window.getComputedStyle(el).flexGrow !== '0') return;
+            this.takeRoomBack();
+            rt.roomy = el;
+            el.style.marginBottom = `${height}px`;
+            // A centred form moves up: follow it.
+            rt.driver.refresh();
+            this.dockPopoverSoon();
+        },
+
+        takeRoomBack() {
+            rt.roomy?.style.removeProperty('margin-bottom');
+            rt.roomy = null;
         },
 
         destroyDriver() {
+            this.takeRoomBack();
             if (rt.driver) {
                 const d = rt.driver;
                 rt.driver = null;

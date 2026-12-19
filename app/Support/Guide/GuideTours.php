@@ -42,7 +42,7 @@ final class GuideTours
     public const LAST_CREATED_KEY = 'guide.last_created';
 
     /** Tours in the order of the full path. */
-    public const ORDER = ['tenant', 'site', 'room', 'rack', 'equipment', 'interfaces', 'connection', 'bench', 'wifi', 'vpn', 'snapshot', 'document'];
+    public const ORDER = ['tenant', 'site', 'room', 'rack', 'equipment', 'interfaces', 'connection', 'bench', 'link', 'wifi', 'vpn', 'snapshot', 'document'];
 
     /** Routes whose parameter a `route:` step can capture. */
     private const PARAM_ROUTES = ['sites.show' => 'site', 'racks.show' => 'rack', 'equipment.show' => 'equipment', 'tenants.manage' => 'tenant'];
@@ -85,8 +85,16 @@ final class GuideTours
             'connection' => ['ability' => Connection::class, 'minutes' => 2, 'steps' => [
                 ['key' => 'connection.wizard', 'route' => 'connections.create', 'ctx_query' => ['from_equipment' => 'equipment'], 'target' => 'connections.wizard', 'advance' => 'created:connection'],
             ]],
-            'bench' => ['ability' => Connection::class, 'minutes' => 1, 'steps' => [
-                ['key' => 'bench.board', 'route' => 'connections.bench', 'ctx_query' => ['equipment' => 'equipment'], 'target' => 'connections.board', 'advance' => 'next'],
+            'bench' => ['ability' => Connection::class, 'minutes' => 2, 'steps' => [
+                ['key' => 'bench.places', 'route' => 'connections.bench', 'ctx_query' => ['equipment' => 'equipment'], 'target' => 'connections.places', 'advance' => 'next'],
+                ['key' => 'bench.board', 'route' => 'connections.bench', 'target' => 'connections.board', 'advance' => 'appear:connections.cable-form'],
+                ['key' => 'bench.cable', 'route' => 'connections.bench', 'target' => 'connections.cable-form', 'advance' => 'created:connection'],
+            ]],
+            'link' => ['ability' => Connection::class, 'minutes' => 2, 'steps' => [
+                ['key' => 'link.mode', 'route' => 'topology.index', 'target' => 'topology.link-mode', 'advance' => 'appear:topology.link-hint'],
+                ['key' => 'link.devices', 'route' => 'topology.index', 'target' => 'topology.canvas', 'advance' => 'appear:connections.link-devices'],
+                ['key' => 'link.ports', 'route' => 'topology.index', 'target' => 'connections.link-devices', 'advance' => 'appear:connections.cable-form'],
+                ['key' => 'link.cable', 'route' => 'topology.index', 'target' => 'connections.cable-form', 'advance' => 'created:connection'],
             ]],
             // A network needs a radio to broadcast it, a VPN a firewall port
             // to terminate on: without them the forms have nothing to pick.

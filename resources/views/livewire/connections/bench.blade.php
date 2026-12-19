@@ -4,9 +4,9 @@
     </x-page-header>
 
     @if ($places === [])
-        <p data-guide="connections.board" class="rounded-md bg-white p-6 text-sm text-gray-500 shadow ring-1 ring-black ring-opacity-5 dark:bg-slate-800 dark:text-slate-400">{{ __('connections.bench_no_places') }}</p>
+        <div data-guide="connections.places"><p data-guide="connections.board" class="rounded-md bg-white p-6 text-sm text-gray-500 shadow ring-1 ring-black ring-opacity-5 dark:bg-slate-800 dark:text-slate-400">{{ __('connections.bench_no_places') }}</p></div>
     @else
-        <div class="mb-4 flex flex-wrap items-end gap-3">
+        <div data-guide="connections.places" class="mb-4 flex flex-wrap items-end gap-3">
             @foreach (['a' => __('connections.bench_side_a'), 'b' => __('connections.bench_side_b')] as $side => $label)
                 <label class="min-w-0 max-w-full text-sm font-medium text-gray-700 dark:text-slate-300">
                     {{ $label }}

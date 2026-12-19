@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Connections;
 
+use App\Models\Connection;
 use App\Models\NetworkInterface;
 use App\Services\ConnectionService;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +22,13 @@ class ConnectInSeries
      * @param  list<array{from: NetworkInterface, to: NetworkInterface, label: string|null}>  $pairs
      * @param  array<string, mixed>  $cable  data shared by every cable
      * @param  array<int, int|string>  $tagIds
+     * @return list<Connection>
      *
      * @throws InvalidArgumentException
      */
-    public function execute(array $pairs, array $cable, array $tagIds = []): void
+    public function execute(array $pairs, array $cable, array $tagIds = []): array
     {
-        DB::transaction(function () use ($pairs, $cable, $tagIds): void {
+        return DB::transaction(function () use ($pairs, $cable, $tagIds): array {
             // All at once and in order: two overlapping series would otherwise
             // end up waiting for each other.
             $this->connections->lockPorts(...array_merge(...array_map(
@@ -34,10 +36,14 @@ class ConnectInSeries
                 $pairs,
             )));
 
+            $created = [];
             foreach ($pairs as $pair) {
-                $this->connections->connect($pair['from'], $pair['to'], ['cable_label' => $pair['label']] + $cable)
-                    ->tags()->sync($tagIds);
+                $connection = $this->connections->connect($pair['from'], $pair['to'], ['cable_label' => $pair['label']] + $cable);
+                $connection->tags()->sync($tagIds);
+                $created[] = $connection;
             }
+
+            return $created;
         });
     }
 }

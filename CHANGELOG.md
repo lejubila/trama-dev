@@ -23,7 +23,8 @@ descritte in `docs/PHASE_*.md`.
   modificare, dismettere o scollegare; con i patch panel nascosti elenca tutti
   i cavi del percorso. Nel riepilogo del dispositivo ogni interfaccia mostra
   la sua connessione, e le connessioni si possono eliminare.
-- Nuova visita *Cabla un rack intero* nella guida in linea.
+- Due nuove visite nella guida in linea, che creano un cavo passo passo:
+  *Collega due porte dal banco* e *Collega due dispositivi dalla topologia*.
 
 ### Corretto
 
@@ -35,6 +36,8 @@ descritte in `docs/PHASE_*.md`.
 - Topologia su telefono: la mappa non è più schiacciata dai filtri, la pagina
   non si allarga con gli indirizzi lunghi delle sedi e i pulsanti in alto non
   escono dallo schermo né si sovrappongono a schermo intero.
+- Guida in linea su telefono: i moduli alti si possono scorrere e il riquadro
+  della guida non copre più il pulsante per salvare.
 
 ## [1.1.0] — 2026-12-18
 

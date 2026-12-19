@@ -6,6 +6,8 @@ use App\Enums\EquipmentType;
 use App\Enums\InterfaceMedia;
 use App\Enums\InterfaceType;
 use App\Enums\UserRole;
+use App\Livewire\Connections\Bench;
+use App\Livewire\Connections\LinkDevices;
 use App\Livewire\Equipment\Index as EquipmentIndex;
 use App\Livewire\Equipment\Show as EquipmentShow;
 use App\Livewire\Racks\Elevation;
@@ -16,6 +18,7 @@ use App\Livewire\Tenants\Index as TenantsIndex;
 use App\Livewire\Topology\SnapshotSaveModal;
 use App\Livewire\Vpn\Index as VpnIndex;
 use App\Livewire\WifiNetworks\Index as WifiIndex;
+use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
 use App\Models\Rack;
@@ -122,6 +125,8 @@ it('finds every element a tour step points at', function (): void {
     $room = Room::factory()->create(['site_id' => $site->getKey()]);
     $rack = Rack::factory()->create(['room_id' => $room->getKey(), 'height_units' => 12]);
     $equipment = Equipment::factory()->create(['type' => EquipmentType::Switch]);
+    $other = Equipment::factory()->create(['type' => EquipmentType::Switch]);
+    $ports = array_map(fn (Equipment $e): int => NetworkInterface::factory()->ethernet()->create(['equipment_id' => $e->getKey()])->getKey(), [$equipment, $other]);
 
     $page = fn (string $url) => fn (string $target) => $this->get($url)->assertOk()->assertSee('data-guide="'.$target.'"', false);
     $modal = fn (string $component, array $params, string $method, array $args = []) => fn (string $target) => Livewire::test($component, $params)->call($method, ...$args)->assertSeeHtml('data-guide="'.$target.'"');
@@ -145,7 +150,12 @@ it('finds every element a tour step points at', function (): void {
         'interfaces.new' => $page(route('equipment.show', ['equipment' => $equipment, 'tab' => 'interfaces'])),
         'interfaces.form' => $modal(EquipmentShow::class, ['equipment' => $equipment], 'openIfCreate'),
         'connections.wizard' => $page(route('connections.create')),
+        'connections.places' => $page(route('connections.bench')),
         'connections.board' => $page(route('connections.bench')),
+        'connections.cable-form' => $modal(Bench::class, [], 'connect', $ports),
+        'connections.link-devices' => $modal(LinkDevices::class, [], 'open', [$equipment->getKey(), $other->getKey()]),
+        'topology.link-mode' => $page(route('topology.index')),
+        'topology.link-hint' => $page(route('topology.index')),
         'wifi.new' => $page(route('wifi-networks.index')),
         'wifi.form' => $modal(WifiIndex::class, [], 'openCreate'),
         'vpn.new-remote' => $page(route('vpns.index')),
@@ -191,6 +201,25 @@ it('reports creations to the guide', function (): void {
 
     expect(session(GuideTours::LAST_CREATED_KEY))->toMatchArray(['entity' => 'site']);
 });
+
+it('reports cables made on the bench and on the topology, alone or in series', function (string $component, int $count): void {
+    guideUser();
+    $devices = Equipment::factory()->count(2)->create(['type' => EquipmentType::Switch]);
+    foreach ($devices as $device) {
+        foreach ([1, 2] as $n) {
+            NetworkInterface::factory()->ethernet()->create(['equipment_id' => $device->getKey(), 'name' => "eth{$n}", 'index' => 0]);
+        }
+    }
+    [$from, $to] = $devices->map(fn (Equipment $e) => $e->interfaces()->where('name', 'eth1')->value('id'))->all();
+
+    $test = Livewire::test($component)->call('connect', $from, $to);
+    if ($count > 1) {
+        $test->set('count', $count);
+    }
+    $test->call('save')->assertHasNoErrors()
+        ->assertDispatched('guide-created', entity: 'connection', id: Connection::query()->min('id'));
+    expect(Connection::query()->count())->toBe($count);
+})->with([[Bench::class, 1], [Bench::class, 2], [LinkDevices::class, 1], [LinkDevices::class, 2]]);
 
 it('remembers a creation followed by a redirect for the next page', function (): void {
     guideUser();

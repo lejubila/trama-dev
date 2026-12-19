@@ -1,7 +1,7 @@
 {{-- Dialog for one cable or a series of them; data from PatchesPorts::board(). --}}
 @if ($dialog !== null)
     <div wire:key="cable-{{ $connectionId ?? $fromId.'-'.$toId }}" x-trap="true" role="dialog" aria-modal="true" aria-labelledby="cable-title" class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
-        <div class="bg-white dark:bg-slate-800 rounded-md shadow-lg my-auto w-full max-w-lg p-6">
+        <div data-guide="connections.cable-form" class="bg-white dark:bg-slate-800 rounded-md shadow-lg my-auto w-full max-w-lg p-6">
             <h2 id="cable-title" class="text-lg font-semibold dark:text-slate-100">{{ __($connectionId !== null ? 'connections.edit_title' : 'connections.new') }}</h2>
             <p class="mt-1 mb-4 break-words text-sm text-gray-600 dark:text-slate-300">{{ $dialog['from'] }} <span aria-hidden="true">↔</span> {{ $dialog['to'] }}</p>
             <form wire:submit="save">
