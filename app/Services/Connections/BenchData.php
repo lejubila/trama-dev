@@ -210,7 +210,7 @@ class BenchData
         $byId = $interfaces->keyBy('id');
         // Many devices have index 0 on every port: the name must decide, with
         // p2 before p10.
-        $sorted = $interfaces->sort(fn (NetworkInterface $a, NetworkInterface $b): int => (int) $a->index <=> (int) $b->index ?: strnatcasecmp($a->name, $b->name));
+        $sorted = $interfaces->sort(fn (NetworkInterface $a, NetworkInterface $b): int => (int) $a->index <=> (int) $b->index ?: PortLabels::compare($a->name, $b->name));
 
         $columns = [];
         foreach ($sorted as $if) {

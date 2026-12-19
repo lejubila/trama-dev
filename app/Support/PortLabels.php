@@ -10,8 +10,8 @@ namespace App\Support;
  */
 final class PortLabels
 {
-    /** Names up to this length are shown as they are. */
-    private const FITS = 4;
+    /** When every name is at most this long they are shown as they are. */
+    private const FITS = 5;
 
     /**
      * @param  list<string>  $names  distinct port names of one device
@@ -19,9 +19,13 @@ final class PortLabels
      */
     public static function shorten(array $names): array
     {
-        $number = fn (string $n): string => mb_strlen($n) > self::FITS && preg_match('/\d+$/', $n, $m) === 1 ? $m[0] : $n;
+        if (max([0, ...array_map(mb_strlen(...), $names)]) <= self::FITS) {
+            return array_combine($names, $names);
+        }
+
+        $number = fn (string $n): string => preg_match('/\d+$/', $n, $m) === 1 ? $m[0] : $n;
         // "Gi1/0/1" and "Te1/0/1" share the number: keep the letters too.
-        $prefixed = fn (string $n): string => preg_match('/^([A-Za-z]{1,2}).*?(\d+)$/', $n, $m) === 1 && mb_strlen($n) > self::FITS ? $m[1].$m[2] : $n;
+        $prefixed = fn (string $n): string => preg_match('/^([A-Za-z]{1,2}).*?(\d+)$/', $n, $m) === 1 ? $m[1].$m[2] : $n;
 
         foreach ([$number, $prefixed] as $short) {
             $labels = array_map($short, $names);
@@ -31,5 +35,16 @@ final class PortLabels
         }
 
         return array_combine($names, $names);
+    }
+
+    /**
+     * Natural order: p2 before p10, and eth8 before eth09. strnatcasecmp()
+     * alone reads "09" as a fraction and puts it before "1".
+     */
+    public static function compare(string $a, string $b): int
+    {
+        $plain = fn (string $n): string => (string) preg_replace('/(?<!\d)0+(?=\d)/', '', $n);
+
+        return strnatcasecmp($plain($a), $plain($b)) ?: strcmp($a, $b);
     }
 }

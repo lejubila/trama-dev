@@ -173,10 +173,11 @@ it('runs the same number of queries however many devices there are', function ()
 it('shortens port names without making two look alike', function (array $names, array $labels): void {
     expect(array_values(PortLabels::shorten($names)))->toBe($labels);
 })->with([
-    'short names stay' => [['p01', 'WAN', 'eth0'], ['p01', 'WAN', 'eth0']],
+    'short names stay' => [['p01', 'WAN', 'eth1', 'eth09'], ['p01', 'WAN', 'eth1', 'eth09']],
     'number only' => [['Gi1/0/1', 'Gi1/0/24'], ['1', '24']],
     'same number, other letters' => [['Gi1/0/1', 'Te1/0/1'], ['Gi1', 'Te1']],
     'still the same' => [['Gi1/0/1', 'Gi2/0/1'], ['Gi1/0/1', 'Gi2/0/1']],
+    'all or none' => [['eth1', 'eth10', 'eth100'], ['1', '10', '100']],
     'no number' => [['internal', 'enx00e04c880d5c'], ['internal', 'enx00e04c880d5c']],
 ]);
 
@@ -278,3 +279,16 @@ it('cannot reach ports and cables of another customer', function (): void {
         expect(fn () => Livewire::test(Bench::class)->call(...$call))->toThrow(ModelNotFoundException::class);
     }
 });
+
+it('orders port names by number, leading zeros or not', function (array $ordered): void {
+    $names = array_reverse($ordered);
+    usort($names, PortLabels::compare(...));
+
+    expect($names)->toBe($ordered);
+})->with([
+    'mixed zeros' => [['eth1', 'eth2', 'eth8', 'eth09', 'eth10']],
+    'all padded' => [['p01', 'p02', 'p10', 'p100']],
+    'several numbers' => [['Gi1/0/2', 'Gi1/0/10', 'Gi2/0/01', 'Te1/0/1']],
+    'same number' => [['p01', 'p1']],
+    'zero' => [['eth0', 'eth1', 'eth10']],
+]);
