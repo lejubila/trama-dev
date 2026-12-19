@@ -10,6 +10,7 @@ use App\Http\Controllers\GuideFactsController;
 use App\Http\Controllers\GuideOfferController;
 use App\Http\Controllers\Tenancy\SwitchTenantController;
 use App\Livewire\Audit\Trail as AuditTrail;
+use App\Livewire\Connections\Bench as ConnectionsBench;
 use App\Livewire\Connections\Edit as ConnectionsEdit;
 use App\Livewire\Connections\Index as ConnectionsIndex;
 use App\Livewire\Connections\Wizard as ConnectionsWizard;
@@ -87,6 +88,7 @@ Route::middleware(['auth'])->group(function (): void {
 
     // Connections
     Route::get('connections', ConnectionsIndex::class)->name('connections.index');
+    Route::get('connections/bench', ConnectionsBench::class)->name('connections.bench');
     Route::get('connections/create', ConnectionsWizard::class)->name('connections.create');
     Route::get('connections/{connection}/edit', ConnectionsEdit::class)->name('connections.edit');
 

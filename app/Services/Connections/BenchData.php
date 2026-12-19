@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Connections;
+
+use App\Enums\ConnectionStatus;
+use App\Enums\EquipmentType;
+use App\Enums\InterfaceMedia;
+use App\Enums\InterfaceType;
+use App\Models\Connection;
+use App\Models\Equipment;
+use App\Models\NetworkInterface;
+use App\Models\Rack;
+use App\Models\Room;
+use App\Support\CableColors;
+use App\Support\PortLabels;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/**
+ * What the patching bench draws: the devices of a place with their ports,
+ * and the cables plugged into them. A place is written as a short token, so
+ * it fits in the URL: "rack-3", "room-7" (its racks and what stands outside
+ * them) or "none" (devices without a position).
+ *
+ * @phpstan-type Place array{token: string, name: string}
+ * @phpstan-type Port array{id: int, name: string, label: string, fiber: bool, rear: bool}
+ * @phpstan-type Panel array{id: int, name: string, type: string, rack: string|null, columns: list<list<Port>>}
+ * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null}
+ * @phpstan-type Cable array{id: int, type: string, label: string|null, length: string|null, color: string, ends: array{End, End}}
+ */
+class BenchData
+{
+    public const UNPLACED = 'none';
+
+    /** Colour of a cable that has none of its own. */
+    private const DEFAULT_COLOR = '#64748B';
+
+    /**
+     * Every place of the customer, grouped by site and room.
+     *
+     * @return array<string, list<Place>>
+     */
+    public function places(): array
+    {
+        $rooms = Room::query()->with(['site:id,name', 'racks' => fn ($q) => $q->orderBy('name')])->get()
+            ->sortBy(fn (Room $room): string => $room->site?->name.' '.$room->name, SORT_NATURAL | SORT_FLAG_CASE);
+
+        $places = [];
+        foreach ($rooms as $room) {
+            $places["{$room->site?->name} — {$room->name}"] = [
+                ['token' => "room-{$room->getKey()}", 'name' => __('connections.bench_whole_room', ['room' => $room->name])],
+                ...$room->racks->map(fn (Rack $rack): array => ['token' => "rack-{$rack->getKey()}", 'name' => $rack->name])->values()->all(),
+            ];
+        }
+
+        if ($this->devicesIn(self::UNPLACED)?->exists()) {
+            $places[__('connections.bench_unplaced')] = [['token' => self::UNPLACED, 'name' => __('connections.bench_unplaced')]];
+        }
+
+        return $places;
+    }
+
+    public function placeOf(Equipment $equipment): string
+    {
+        return match (true) {
+            $equipment->rack_id !== null => "rack-{$equipment->rack_id}",
+            $equipment->room_id !== null => "room-{$equipment->room_id}",
+            default => self::UNPLACED,
+        };
+    }
+
+    /**
+     * Devices of a place, as they are met from the top of each rack down,
+     * then the ones outside a rack.
+     *
+     * @param  list<int>  $except  devices already drawn on the other side
+     * @return array{panels: list<Panel>, portless: list<string>}
+     */
+    public function panels(string $place, array $except = []): array
+    {
+        $devices = $this->devicesIn($place)
+            ?->whereKeyNot($except)
+            ->with([
+                'rack:id,name',
+                'interfaces' => fn ($q) => $q
+                    ->where('type', '!=', InterfaceType::Virtual->value)
+                    ->whereIn('media', [InterfaceMedia::Copper->value, InterfaceMedia::Fiber->value]),
+            ])
+            ->get()
+            ->sort(fn (Equipment $a, Equipment $b): int => $this->position($a) <=> $this->position($b) ?: strnatcasecmp($a->name, $b->name))
+            ?? collect();
+
+        [$cabled, $portless] = $devices->partition(fn (Equipment $e): bool => $e->interfaces->isNotEmpty());
+
+        return [
+            'panels' => $cabled->map(fn (Equipment $e): array => [
+                'id' => (int) $e->getKey(),
+                'name' => $e->name,
+                'type' => $e->type?->label() ?? '',
+                'rack' => $e->rack?->name,
+                'columns' => $this->columns($e->interfaces),
+            ])->values()->all(),
+            'portless' => $portless->map(fn (Equipment $e): string => $e->name)->values()->all(),
+        ];
+    }
+
+    /**
+     * Active cables with at least one end among the given ports.
+     *
+     * @param  list<int>  $portIds
+     * @return list<Cable>
+     */
+    public function cables(array $portIds): array
+    {
+        return Connection::query()
+            ->where('status', ConnectionStatus::Active->value)
+            ->where(fn (Builder $q) => $q->whereIn('from_interface_id', $portIds)->orWhereIn('to_interface_id', $portIds))
+            ->with(['fromInterface.equipment', 'toInterface.equipment'])
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Connection $c): array => [
+                'id' => (int) $c->getKey(),
+                'type' => $c->cable_type,
+                'label' => $c->cable_label,
+                'length' => $c->cable_length_m !== null ? (string) (float) $c->cable_length_m : null,
+                // Goes into a style attribute, and the API accepts any text.
+                'color' => preg_match(CableColors::HEX_REGEX, (string) $c->color) === 1 ? (string) $c->color : self::DEFAULT_COLOR,
+                'ends' => [
+                    $this->end($c->from_interface_id, $c->fromInterface),
+                    $this->end($c->to_interface_id, $c->toInterface),
+                ],
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Devices of a place; null if it does not exist for this customer.
+     *
+     * @return Builder<Equipment>|null
+     */
+    private function devicesIn(string $place): ?Builder
+    {
+        // Virtual machines have no ports a cable could go into.
+        $devices = Equipment::query()->where('type', '!=', EquipmentType::VirtualMachine->value);
+
+        if ($place === self::UNPLACED) {
+            return $devices->whereNull('rack_id')->whereNull('room_id');
+        }
+        if (preg_match('/^(rack|room)-(\d{1,18})$/', $place, $m) !== 1) {
+            return null;
+        }
+
+        $id = (int) $m[2];
+        if ($m[1] === 'rack') {
+            return Rack::query()->whereKey($id)->exists() ? $devices->where('rack_id', $id) : null;
+        }
+
+        // Through the rack first: the room stored on a racked device may lag behind.
+        return Room::query()->whereKey($id)->exists()
+            ? $devices->where(fn (Builder $q) => $q
+                ->whereHas('rack', fn (Builder $rack) => $rack->where('room_id', $id))
+                ->orWhere(fn (Builder $free) => $free->whereNull('rack_id')->where('room_id', $id)))
+            : null;
+    }
+
+    public function exists(string $place): bool
+    {
+        return $this->devicesIn($place) !== null;
+    }
+
+    /**
+     * @return array{int, string, int, int}
+     */
+    private function position(Equipment $e): array
+    {
+        return [
+            $e->rack_id === null ? 1 : 0,
+            mb_strtolower($e->rack->name ?? ''),
+            $e->on_top ? 0 : 1,
+            // Units are stored from the bottom whatever the rack's numbering.
+            -($e->position_u_start ?? 0),
+        ];
+    }
+
+    /**
+     * One column per port; a keystone port is a column of two, front over rear.
+     *
+     * @param  Collection<int, NetworkInterface>  $interfaces
+     * @return list<list<Port>>
+     */
+    private function columns(Collection $interfaces): array
+    {
+        /** @var list<string> $names */
+        $names = $interfaces->pluck('name')->unique()->values()->all();
+        $labels = PortLabels::shorten($names);
+        $port = fn (NetworkInterface $if): array => [
+            'id' => (int) $if->getKey(),
+            'name' => $if->name,
+            'label' => $labels[$if->name],
+            'fiber' => $if->media === InterfaceMedia::Fiber,
+            'rear' => $if->isRear(),
+        ];
+
+        $byId = $interfaces->keyBy('id');
+        // Many devices have index 0 on every port: the name must decide, with
+        // p2 before p10.
+        $sorted = $interfaces->sort(fn (NetworkInterface $a, NetworkInterface $b): int => (int) $a->index <=> (int) $b->index ?: strnatcasecmp($a->name, $b->name));
+
+        $columns = [];
+        foreach ($sorted as $if) {
+            $pair = $if->paired_interface_id !== null ? $byId->get($if->paired_interface_id) : null;
+            if ($pair === null) {
+                $columns[] = [$port($if)];
+            } elseif (! $if->isRear()) {
+                $columns[] = [$port($if), $port($pair)];
+            }
+        }
+
+        return $columns;
+    }
+
+    /**
+     * @return End
+     */
+    private function end(int $portId, ?NetworkInterface $port): array
+    {
+        $device = $port?->equipment;
+
+        return [
+            'port' => $portId,
+            'name' => $port === null ? '' : $port->name.($port->isRear() ? ' (rear)' : ''),
+            'device' => $device?->name,
+            'place' => $device !== null ? $this->placeOf($device) : null,
+        ];
+    }
+}

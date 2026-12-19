@@ -1,0 +1,34 @@
+{{-- One device with its ports, for the patching bench.
+     $panel: BenchData panel. $busy: port id => ['color', 'to' => other end]. --}}
+@props(['panel', 'busy' => []])
+
+<section data-device="{{ $panel['id'] }}" {{ $attributes->class('scroll-mt-4 rounded-md border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800') }}>
+    <button type="button" @click="pickDevice({{ $panel['id'] }})" :aria-pressed="device === {{ $panel['id'] }}" title="{{ __('connections.bench_device_cables') }}"
+            :class="device === {{ $panel['id'] }} && 'text-indigo-700 dark:text-indigo-300'"
+            class="mb-2 block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline dark:text-slate-100">
+        {{ $panel['name'] }} <span class="text-xs font-normal text-gray-500 dark:text-slate-400">{{ $panel['type'] }}@if ($panel['rack']) · {{ $panel['rack'] }}@endif</span>
+    </button>
+    <div class="flex flex-wrap gap-1">
+        @foreach ($panel['columns'] as $column)
+            <div class="flex flex-col gap-1">
+                @foreach ($column as $port)
+                    @php($cable = $busy[$port['id']] ?? null)
+                    @php($title = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').' — '.($cable ? __('connections.bench_goes_to', ['port' => ($cable['to']['device'] ?? '?').' · '.$cable['to']['name']]) : __('connections.bench_free')))
+                    <button type="button" data-port="{{ $port['id'] }}" title="{{ $title }}" aria-label="{{ $title }}" @click="pick({{ $port['id'] }})" :aria-pressed="port === {{ $port['id'] }}"
+                            :class="port === {{ $port['id'] }} && 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-800'"
+                            @class([
+                                'relative h-10 min-w-10 max-w-24 truncate border-2 px-1 text-[11px] font-medium tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+                                'rounded-full' => $port['fiber'],
+                                'rounded' => ! $port['fiber'],
+                                'border-dashed' => $port['rear'],
+                                'border-gray-700 bg-gray-200 text-gray-900 dark:border-slate-300 dark:bg-slate-600 dark:text-white' => $cable,
+                                'border-gray-300 bg-white text-gray-600 hover:border-indigo-400 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300' => ! $cable,
+                            ])>
+                        {{ $port['label'] }}
+                        @if ($cable)<span aria-hidden="true" class="absolute inset-x-2 bottom-0.5 h-1 rounded-full ring-1 ring-gray-500/40" style="background-color: {{ $cable['color'] }}"></span>@endif
+                    </button>
+                @endforeach
+            </div>
+        @endforeach
+    </div>
+</section>

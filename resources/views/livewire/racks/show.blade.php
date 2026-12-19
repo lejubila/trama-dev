@@ -1,5 +1,6 @@
 <div>
     <x-page-header :title="$rack->name" :subtitle="$rack->room->name . ' — ' . $rack->room->site->name">
+        <a href="{{ route('connections.bench', ['a' => 'rack-'.$rack->id]) }}" wire:navigate class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('connections.bench_title') }}</a>
         <a href="{{ route('racks.index') }}" wire:navigate class="text-sm text-gray-600 hover:text-gray-800">{{ __('racks.back') }}</a>
         @can('update', $rack)
             <a href="{{ route('racks.index', ['edit' => $rack->id]) }}" wire:navigate class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('racks.edit') }}</a>

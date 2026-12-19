@@ -85,6 +85,7 @@ it('renders the main pages in English without Italian UI text', function (): voi
         route('equipment.import'),
         route('connections.index'),
         route('connections.create'),
+        route('connections.bench', ['b' => 'none']),
         route('connections.edit', $s['conn']),
         route('wifi-networks.index'),
         route('wifi-networks.show', $s['wifi']),

@@ -37,7 +37,9 @@ Non compaiono, perché non hanno un cavo: macchine virtuali, interfacce
 ## Banco di cablaggio
 
 `App\Livewire\Connections\Bench`, rotta `connections/bench`
-(`?rack=`, `?room=`, `?equipment=`, e gli stessi con `2` per il lato B).
+(`?a=` e `?b=` con valori `rack-3`, `room-7` o `none`; `?equipment=` apre il
+posto in cui si trova il dispositivo). Un locale comprende i suoi rack e ciò che
+sta fuori dai rack; un dispositivo già visibile sul lato A non si ripete sul B.
 
 ### Disegno
 - Un pannello per dispositivo, nell'ordine in cui sta nel rack (dall'alto);
@@ -51,8 +53,8 @@ Non compaiono, perché non hanno un cavo: macchine virtuali, interfacce
 - Linee dei cavi: solo quelli della porta o del dispositivo selezionato, con
   un comando per mostrarli tutti. Con 170 porte, averle tutte sempre visibili
   sarebbe illeggibile.
-- Su telefono: i due lati uno sotto l'altro, porte di almeno 40 px, pannelli
-  che scorrono in orizzontale.
+- Su telefono: i due lati uno sotto l'altro e porte di almeno 40 px. Le porte
+  vanno a capo invece di scorrere in orizzontale, così si vedono tutte.
 
 ### Collegare
 - **Trascinando** da porta a porta, oppure **toccando** la prima e poi la
