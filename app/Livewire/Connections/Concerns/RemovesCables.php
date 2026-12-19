@@ -17,6 +17,7 @@ trait RemovesCables
         $c = Connection::query()->findOrFail($id);
         $this->authorize('delete', $c);
         $c->delete();
+        $this->dispatch('cables-changed');
         $this->dispatch('toast', type: 'success', message: __('connections.toast_deleted'));
     }
 
@@ -25,6 +26,7 @@ trait RemovesCables
         $c = Connection::query()->findOrFail($id);
         $this->authorize('update', $c);
         $c->update(['status' => ConnectionStatus::Decommissioned]);
+        $this->dispatch('cables-changed');
         $this->dispatch('toast', type: 'success', message: __('connections.toast_decommissioned'));
     }
 }

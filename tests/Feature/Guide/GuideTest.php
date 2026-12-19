@@ -145,6 +145,7 @@ it('finds every element a tour step points at', function (): void {
         'interfaces.new' => $page(route('equipment.show', ['equipment' => $equipment, 'tab' => 'interfaces'])),
         'interfaces.form' => $modal(EquipmentShow::class, ['equipment' => $equipment], 'openIfCreate'),
         'connections.wizard' => $page(route('connections.create')),
+        'connections.board' => $page(route('connections.bench')),
         'wifi.new' => $page(route('wifi-networks.index')),
         'wifi.form' => $modal(WifiIndex::class, [], 'openCreate'),
         'vpn.new-remote' => $page(route('vpns.index')),

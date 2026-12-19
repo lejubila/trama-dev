@@ -89,6 +89,8 @@ return [
     'series_busy' => 'A port has been taken in the meantime: no cable was created. Check the list and try again.',
     'series_create' => 'Create connections',
     'series_created' => '{1} :count connection created.|[2,*] :count connections created.',
+    'link_title' => 'Connect two devices',
+    'link_done' => 'Done',
     'toast_created' => 'Connection created.',
     'toast_updated' => 'Connection updated.',
     'toast_deleted' => 'Connection removed.',

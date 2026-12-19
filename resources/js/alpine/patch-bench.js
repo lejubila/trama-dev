@@ -3,6 +3,8 @@
  * The ports are rendered by the server, which also decides what may be
  * connected: here two ports match when their data-kind is the same.
  *
+ * canOpenPlaces: the page can show another rack or room beside this one.
+ *
  * The cables come from the root element's data-cables attribute, read again
  * after every Livewire update.
  */
@@ -11,7 +13,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** Pixels the pointer must travel before a click becomes a drag. */
 const DRAG_FROM = 6;
 
-export default ({ device: focusDevice = null, canConnect = false } = {}) => ({
+export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces = false } = {}) => ({
     cables: [],
     port: null,
     device: null,
@@ -169,6 +171,10 @@ export default ({ device: focusDevice = null, canConnect = false } = {}) => ({
     /** The other end of the selected cable. */
     get far() {
         return this.cable?.ends.find((e) => e.port !== this.port) ?? {};
+    },
+
+    get canJump() {
+        return this.far.place && (canOpenPlaces || this.element(this.far.port) !== null);
     },
 
     get cableText() {

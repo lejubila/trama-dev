@@ -81,9 +81,27 @@ class BenchData
      */
     public function panels(string $place, array $except = []): array
     {
-        $devices = $this->devicesIn($place)
-            ?->whereKeyNot($except)
-            ->with([
+        return $this->draw($this->devicesIn($place)?->whereKeyNot($except));
+    }
+
+    /**
+     * One device on its own.
+     *
+     * @return array{panels: list<Panel>, portless: list<string>}
+     */
+    public function device(int $id): array
+    {
+        return $this->draw($this->cabledDevices()->whereKey($id));
+    }
+
+    /**
+     * @param  Builder<Equipment>|null  $query
+     * @return array{panels: list<Panel>, portless: list<string>}
+     */
+    private function draw(?Builder $query): array
+    {
+        $devices = $query
+            ?->with([
                 'rack:id,name',
                 'interfaces' => fn ($q) => $q->cableable(),
             ])
@@ -136,14 +154,23 @@ class BenchData
     }
 
     /**
+     * Virtual machines have no ports a cable could go into.
+     *
+     * @return Builder<Equipment>
+     */
+    private function cabledDevices(): Builder
+    {
+        return Equipment::query()->where('type', '!=', EquipmentType::VirtualMachine->value);
+    }
+
+    /**
      * Devices of a place; null if it does not exist for this customer.
      *
      * @return Builder<Equipment>|null
      */
     private function devicesIn(string $place): ?Builder
     {
-        // Virtual machines have no ports a cable could go into.
-        $devices = Equipment::query()->where('type', '!=', EquipmentType::VirtualMachine->value);
+        $devices = $this->cabledDevices();
 
         if ($place === self::UNPLACED) {
             return $devices->whereNull('rack_id')->whereNull('room_id');

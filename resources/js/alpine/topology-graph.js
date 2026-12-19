@@ -133,6 +133,9 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
         _interfacesCache: {},
         // Flattened cache by interface id for O(1) edge label refresh.
         _interfacesById: {},
+        // First device of a cable being made in "connect" mode. Whether the
+        // mode is on is `linking`, in the page wrapper.
+        linkFrom: null,
 
         init() {
             registerExtensions();
@@ -250,6 +253,9 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             ['includeHidden', 'hidePatchPanels', 'hideWifi', 'hideVpn',
                 'groupByRack', 'groupBySite', 'groupByRoom', 'groupByHypervisor']
                 .forEach((k) => this.$watch('$wire.' + k, refreshReconcile));
+            this.$watch('linking', (on) => this._setLinking(on));
+            this._cablesHandler = refreshReconcile;
+            window.addEventListener('cables-changed', this._cablesHandler);
             ['hideNew', 'newBeyondFilters'].forEach((k) => this.$watch('$wire.' + k, async () => {
                 await refreshReconcile();
                 this._fitIfOutside();
@@ -257,6 +263,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
         },
 
         destroy() {
+            window.removeEventListener('cables-changed', this._cablesHandler);
             if (this._exportHandler) {
                 window.removeEventListener('topology:export-png', this._exportHandler);
                 if (window._tramaTopologyExportHandler === this._exportHandler) {
@@ -769,8 +776,76 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             this._layoutRanOnce = true;
         },
 
+        /** Connect mode: pulling from a device makes a cable, not a move. */
+        _setLinking(on) {
+            this.cy.autoungrabify(on);
+            this._setLinkFrom(null);
+            this._clearHighlight();
+            this.closeContextMenu();
+        },
+
+        _setLinkFrom(node) {
+            this.cy.nodes('.link-from').removeClass('link-from');
+            node?.addClass('link-from');
+            this.linkFrom = node ? { id: node.id(), name: node.data('label') } : null;
+        },
+
+        /** The device under a point of the canvas, if it can take a cable. */
+        _linkableAt({ x, y }) {
+            const hit = this.cy.nodes(':visible').filter((n) => {
+                if (n.isParent() || !n.id().startsWith('eq-') || n.data('type') === 'virtual_machine') return false;
+                const b = n.renderedBoundingBox({ includeLabels: false });
+                return x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2;
+            });
+            return hit.length ? hit[0] : null;
+        },
+
+        _bindLinking() {
+            let start = null;
+            const line = this.$refs.pull.querySelector('line');
+            const end = () => {
+                start = null;
+                line.setAttribute('visibility', 'hidden');
+                this.cy.userPanningEnabled(true);
+            };
+
+            this.cy.on('tapstart', (evt) => {
+                if (!this.linking) return;
+                start = this._linkableAt(evt.renderedPosition);
+                // A pull starting on a device must not move the map.
+                if (start) this.cy.userPanningEnabled(false);
+            });
+            this.cy.on('tapdrag', (evt) => {
+                if (!start) return;
+                const from = start.renderedPosition();
+                Object.entries({ x1: from.x, y1: from.y, x2: evt.renderedPosition.x, y2: evt.renderedPosition.y, visibility: 'visible' })
+                    .forEach(([k, v]) => line.setAttribute(k, v));
+            });
+            this.cy.on('tapend', (evt) => {
+                if (!start) return;
+                const from = start;
+                const to = this._linkableAt(evt.renderedPosition);
+                end();
+                if (!to) return;
+                if (to !== from) return this._link(from, to);
+                // Released where it started: a tap. Two of them make a cable.
+                const first = this.linkFrom && this.cy.getElementById(this.linkFrom.id);
+                if (!first || first.empty()) this._setLinkFrom(to);
+                else if (first.id() === to.id()) this._setLinkFrom(null);
+                else this._link(first, to);
+            });
+        },
+
+        _link(from, to) {
+            this._setLinkFrom(null);
+            const id = (n) => Number(n.id().replace('eq-', ''));
+            window.Livewire.dispatch('link-devices', { from: id(from), to: id(to) });
+        },
+
         _bindEvents() {
+            this._bindLinking();
             this.cy.on('tap', 'node', (evt) => {
+                if (this.linking) return;
                 const id = String(evt.target.data('id') || '').replace('eq-', '');
                 const num = parseInt(id, 10);
                 if (!Number.isNaN(num)) {
@@ -783,6 +858,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             });
 
             this.cy.on('dbltap', 'node', (evt) => {
+                if (this.linking) return;
                 const rackId = evt.target.data('rackId');
                 if (rackId) window.location.href = `/racks/${rackId}`;
             });
@@ -791,6 +867,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             // native menu via a one-shot contextmenu handler on the cy canvas
             // wrapper, since Cytoscape does not capture it for us.
             this.cy.on('cxttap', 'node', (evt) => {
+                if (this.linking) return;
                 if (evt.target.isParent()) return;
                 const rawId = String(evt.target.data('id') || '');
                 let kind = String(evt.target.data('kind') || '');
@@ -1608,6 +1685,10 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 {
                     selector: 'edge:selected',
                     style: { 'line-color': '#6366f1', 'width': 4 },
+                },
+                {
+                    selector: '.link-from',
+                    style: { 'overlay-color': '#4F46E5', 'overlay-opacity': 0.3, 'overlay-padding': 8 },
                 },
                 {
                     selector: '.faded',

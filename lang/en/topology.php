@@ -98,4 +98,8 @@ return [
     'new_devices' => ':count device|:count devices',
     'new_connections' => ':count connection|:count connections',
     'new_networks' => ':count Wi-Fi/VPN network|:count Wi-Fi/VPN networks',
+    'link' => 'Connect',
+    'link_title' => 'Pull a cable from one device to another',
+    'link_first' => 'Drag from one device to another, or tap them one after the other. Press Connect again to finish.',
+    'link_second' => 'Now pick the device to connect to :name.',
 ];

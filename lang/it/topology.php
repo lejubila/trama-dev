@@ -98,4 +98,8 @@ return [
     'new_devices' => ':count dispositivo|:count dispositivi',
     'new_connections' => ':count connessione|:count connessioni',
     'new_networks' => ':count rete Wi-Fi/VPN|:count reti Wi-Fi/VPN',
+    'link' => 'Collega',
+    'link_title' => 'Tira un cavo da un dispositivo all\'altro',
+    'link_first' => 'Trascina da un dispositivo all\'altro, o toccali uno dopo l\'altro. Per finire premi di nuovo Collega.',
+    'link_second' => 'Ora scegli il dispositivo da collegare a :name.',
 ];
