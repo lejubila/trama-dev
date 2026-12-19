@@ -59,7 +59,7 @@
     >
         {{-- Riga 1: filtri --}}
         <div class="flex flex-wrap items-center gap-3">
-        <select wire:model.live="siteId" class="rounded-md border-gray-300 shadow-sm text-sm">
+        <select wire:model.live="siteId" class="max-w-full rounded-md border-gray-300 shadow-sm text-sm">
             <option value="0">{{ __('common.all_sites') }}</option>
             @foreach ($sites as $s)
                 <option value="{{ $s->id }}">{{ $s->name }}@if (filled($s->address)) — {{ $s->address }}@endif</option>
@@ -265,17 +265,6 @@
 
         {{-- Toggle filtri: visibile solo a schermo intero, ancorato in alto a
              sinistra dentro la mappa. filters vive nel wrapper esterno → evento window. --}}
-        <button
-            type="button"
-            x-show="fs"
-            @click="$dispatch('topology-toggle-filters')"
-            :class="filters ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white text-gray-700 border-gray-200'"
-            class="absolute top-2 left-2 z-20 rounded border shadow px-3 py-1.5 text-xs inline-flex items-center gap-1"
-            style="display: none;"
-        >
-            <span>{{ __('topology.filters_and_grouping') }}</span>
-            <span x-text="filters ? '▴' : '▾'"></span>
-        </button>
         {{-- id + cytoscape-navigator class: the extension only reuses an existing
              element when `container` is a string selector (a DOM element makes it
              build its own panel on <body>). The cytoscape-navigator class lets the
@@ -283,53 +272,67 @@
              our size/position override. --}}
         <div x-ref="navigator" id="topology-navigator" class="cytoscape-navigator topology-navigator" style="display: none;"></div>
 
-        <div
-            class="absolute top-2 right-2 z-10 max-w-[calc(100%-1rem)] bg-white/95 border border-gray-200 rounded shadow px-3 py-2 text-xs flex flex-wrap items-center justify-end gap-2 select-none"
-        >
-            @if ($canEdit)
+        {{-- One row of controls: on narrow screens they wrap instead of overlapping. --}}
+        <div class="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-wrap items-start justify-between gap-2">
+            <button
+                type="button"
+                x-show="fs"
+                @click="$dispatch('topology-toggle-filters')"
+                :class="filters ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white text-gray-700 border-gray-200'"
+                class="pointer-events-auto rounded border shadow px-3 py-1.5 text-xs inline-flex items-center gap-1"
+                style="display: none;"
+            >
+                <span>{{ __('topology.filters_and_grouping') }}</span>
+                <span x-text="filters ? '▴' : '▾'"></span>
+            </button>
+            <div
+                class="pointer-events-auto ml-auto bg-white/95 border border-gray-200 rounded shadow px-3 py-2 text-xs flex flex-wrap items-center justify-end gap-2 select-none"
+            >
+                @if ($canEdit)
+                    <button
+                        type="button"
+                        data-link-mode
+                        @click="$dispatch('topology-toggle-linking')"
+                        :aria-pressed="linking"
+                        :class="linking ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600'"
+                        class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap"
+                        title="{{ __('topology.link_title') }}"
+                    >{{ __('topology.link') }}</button>
+                @endif
+
                 <button
                     type="button"
-                    data-link-mode
-                    @click="$dispatch('topology-toggle-linking')"
-                    :aria-pressed="linking"
-                    :class="linking ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600'"
+                    @click="toggleNavigator()"
+                    :class="showNavigator ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600'"
                     class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap"
-                    title="{{ __('topology.link_title') }}"
-                >{{ __('topology.link') }}</button>
-            @endif
+                    title="{{ __('topology.minimap_title') }}"
+                >{{ __('topology.minimap') }}</button>
 
-            <button
-                type="button"
-                @click="toggleNavigator()"
-                :class="showNavigator ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600'"
-                class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap"
-                title="{{ __('topology.minimap_title') }}"
-            >{{ __('topology.minimap') }}</button>
+                {{-- Toggle schermo intero. fs vive nel wrapper esterno: usiamo un
+                     evento window per non creare una proprietà ombra in questo scope. --}}
+                <button
+                    type="button"
+                    @click="$dispatch('topology-toggle-fs')"
+                    :class="fs ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600'"
+                    class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap"
+                    :title="fs ? @js(__('topology.fullscreen_exit')) : @js(__('topology.fullscreen'))"
+                    x-text="fs ? @js(__('topology.fullscreen_btn_exit')) : @js(__('topology.fullscreen_btn'))"
+                ></button>
 
-            {{-- Toggle schermo intero. fs vive nel wrapper esterno: usiamo un
-                 evento window per non creare una proprietà ombra in questo scope. --}}
-            <button
-                type="button"
-                @click="$dispatch('topology-toggle-fs')"
-                :class="fs ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600'"
-                class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap"
-                :title="fs ? @js(__('topology.fullscreen_exit')) : @js(__('topology.fullscreen'))"
-                x-text="fs ? @js(__('topology.fullscreen_btn_exit')) : @js(__('topology.fullscreen_btn'))"
-            ></button>
-
-            @if ($canEdit)
-                <span class="text-gray-600 pointer-events-none">{{ __('topology.icon_size') }}</span>
-                <input
-                    type="range"
-                    min="{{ $minIconPx }}" max="{{ $maxIconPx }}" step="1"
-                    x-model.number="globalIconSize"
-                    @input="applyGlobalSize($event.target.value)"
-                    @change="persistGlobalSize()"
-                    @pointerdown.stop
-                    class="w-40 cursor-pointer"
-                />
-                <span class="font-mono text-gray-700 pointer-events-none" x-text="globalIconSize + ' px'"></span>
-            @endif
+                @if ($canEdit)
+                    <span class="text-gray-600 pointer-events-none">{{ __('topology.icon_size') }}</span>
+                    <input
+                        type="range"
+                        min="{{ $minIconPx }}" max="{{ $maxIconPx }}" step="1"
+                        x-model.number="globalIconSize"
+                        @input="applyGlobalSize($event.target.value)"
+                        @change="persistGlobalSize()"
+                        @pointerdown.stop
+                        class="w-40 cursor-pointer"
+                    />
+                    <span class="font-mono text-gray-700 pointer-events-none" x-text="globalIconSize + ' px'"></span>
+                @endif
+            </div>
         </div>
 
         {{-- Context menu (right-click on a node). Positioned absolutely

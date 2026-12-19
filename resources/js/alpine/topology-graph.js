@@ -790,14 +790,20 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             this.linkFrom = node ? { id: node.id(), name: node.data('label') } : null;
         },
 
-        /** The device under a point of the canvas, if it can take a cable. */
+        /**
+         * The device nearest to a point of the canvas, if it can take a cable.
+         * Some pixels around the icon count too: a finger is not precise.
+         */
         _linkableAt({ x, y }) {
-            const hit = this.cy.nodes(':visible').filter((n) => {
-                if (n.isParent() || !n.id().startsWith('eq-') || n.data('type') === 'virtual_machine') return false;
+            let hit = null;
+            let best = 16;
+            this.cy.nodes(':visible').forEach((n) => {
+                if (n.isParent() || !n.id().startsWith('eq-') || n.data('type') === 'virtual_machine') return;
                 const b = n.renderedBoundingBox({ includeLabels: false });
-                return x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2;
+                const away = Math.hypot(Math.max(b.x1 - x, 0, x - b.x2), Math.max(b.y1 - y, 0, y - b.y2));
+                if (away < best) [hit, best] = [n, away];
             });
-            return hit.length ? hit[0] : null;
+            return hit;
         },
 
         _bindLinking() {
@@ -827,7 +833,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 const to = this._linkableAt(evt.renderedPosition);
                 end();
                 if (!to) return;
-                if (to !== from) return this._link(from, to);
+                if (to.id() !== from.id()) return this._link(from, to);
                 // Released where it started: a tap. Two of them make a cable.
                 const first = this.linkFrom && this.cy.getElementById(this.linkFrom.id);
                 if (!first || first.empty()) this._setLinkFrom(to);
@@ -843,6 +849,9 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
         },
 
         _bindEvents() {
+            // Cytoscape remembers where the map is in the page and misses
+            // shifts caused by content above it: presses would land off target.
+            this.$refs.cy.addEventListener('pointerdown', () => this.cy.renderer().invalidateContainerClientCoordsCache(), true);
             this._bindLinking();
             this.cy.on('tap', 'node', (evt) => {
                 if (this.linking) return;

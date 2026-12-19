@@ -28,8 +28,9 @@ descritte in `docs/PHASE_*.md`.
   delle sue porte è già occupata.
 - Porte ordinate per numero (eth1, eth09, eth10) anche nella scheda del
   dispositivo e nel menu della topologia.
-- Topologia su telefono: la mappa non è più schiacciata dai filtri e la barra
-  dei pulsanti non esce dallo schermo.
+- Topologia su telefono: la mappa non è più schiacciata dai filtri, la pagina
+  non si allarga con gli indirizzi lunghi delle sedi e i pulsanti in alto non
+  escono dallo schermo né si sovrappongono a schermo intero.
 
 ## [1.1.0] — 2026-12-18
 
