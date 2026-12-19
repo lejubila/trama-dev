@@ -166,7 +166,11 @@ fondo alla sidebar e sotto il form di login. Per una nuova release:
 1. aggiorna `VERSION` (patch per i fix, minor per le funzionalità, major per
    le modifiche incompatibili);
 2. aggiungi la voce in `CHANGELOG.md`;
-3. fai il commit e crea il tag: `git tag -a vX.Y.Z -m "vX.Y.Z"`.
+3. scrivi le note di rilascio in `docs/releases/vX.Y.Z.md`, **in inglese**, con il
+   changelog e le istruzioni per aggiornare dalla versione precedente (tutti i comandi:
+   backup, codice, dipendenze, migration, asset, cache, eventuali comandi una tantum);
+4. fai il commit e crea il tag: `git tag -a vX.Y.Z -m "vX.Y.Z"`;
+5. pubblica: `gh release create vX.Y.Z --title "vX.Y.Z" --notes-file docs/releases/vX.Y.Z.md`.
 
 Se in produzione la configurazione è in cache (`php artisan config:cache`),
 rigenerala dopo il `git pull`, altrimenti resta visibile la versione vecchia.
@@ -239,8 +243,8 @@ cancellato e ripristinato.
    docker compose up -d scheduler
    docker compose exec app php artisan demo:reset
    ```
-   Il ripristino, anche quello giornaliero, cancella pure i template globali: se li vuoi
-   nella demo, rilancia `php artisan templates:catalog` dopo ogni reset.
+   A ogni ripristino viene reinstallato anche il catalogo dei template globali. Per una
+   demo senza catalogo imposta `DEMO_TEMPLATES=` (vuoto) nel `.env`.
 
 In modalità demo:
 - la pagina di login mostra il pulsante **Entra nella demo** e le credenziali;
