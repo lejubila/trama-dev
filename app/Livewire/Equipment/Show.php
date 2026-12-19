@@ -6,11 +6,9 @@ namespace App\Livewire\Equipment;
 
 use App\Actions\Interfaces\CreateKeystonePair;
 use App\Actions\Templates\CreateTemplateFromEquipment;
-use App\Enums\ConnectionStatus;
 use App\Enums\EquipmentType;
 use App\Enums\InterfaceMedia;
 use App\Enums\InterfacePoe;
-use App\Enums\InterfaceSide;
 use App\Enums\InterfaceStatus;
 use App\Enums\InterfaceType;
 use App\Enums\InterfaceVlanMode;
@@ -20,9 +18,9 @@ use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\EquipmentTemplate;
 use App\Models\NetworkInterface;
+use App\Services\Connections\DeviceCabling;
 use App\Services\Templates\TemplateNaming;
 use App\Support\BulkNames;
-use App\Support\PortLabels;
 use App\Support\VlanList;
 use App\Validation\TenantExists;
 use App\Validation\VnicBacking;
@@ -611,50 +609,9 @@ class Show extends Component
         $this->redirectRoute('templates.edit', ['template' => $template], navigate: true);
     }
 
-    public function render(): View
+    public function render(DeviceCabling $cabling): View
     {
-        $interfaceIds = $this->equipment->interfaces()->pluck('id');
-
-        $connections = Connection::query()
-            ->with([
-                'fromInterface.equipment',
-                'toInterface.equipment',
-                'tags',
-            ])
-            ->where(function ($q) use ($interfaceIds): void {
-                $q->whereIn('from_interface_id', $interfaceIds)
-                    ->orWhereIn('to_interface_id', $interfaceIds);
-            })
-            ->orderByDesc('id')
-            ->get();
-
-        // For patch panels and wall outlets the listing groups the two halves
-        // of each keystone port under the front row (the rear is reached via
-        // the `paired` relation in the view).
-        $interfaces = $this->equipment->interfaces()
-            ->with(['paired', 'backedBy.equipment'])
-            ->where(function ($q): void {
-                $q->whereNull('side')->orWhere('side', InterfaceSide::Front->value);
-            })
-            ->get()
-            ->sort(PortLabels::comparePorts(...))
-            ->values();
-
-        // Map each iface id (front + rear + everything else) to its active
-        // connection so the per-row "Connessione" column avoids the N+1 hit
-        // of calling `activeConnection()` from inside the table loop.
-        $connByIfaceId = [];
-        foreach ($connections as $c) {
-            if ($c->status !== ConnectionStatus::Active) {
-                continue;
-            }
-            if ($c->from_interface_id !== null) {
-                $connByIfaceId[(int) $c->from_interface_id] = $c;
-            }
-            if ($c->to_interface_id !== null) {
-                $connByIfaceId[(int) $c->to_interface_id] = $c;
-            }
-        }
+        $connections = $cabling->connections($this->equipment);
 
         // Candidate physical interfaces that can back a virtual sub-interface.
         // Per una VM: le pNIC dell'hypervisor host. Per qualsiasi altro
@@ -673,9 +630,9 @@ class Show extends Component
             : collect();
 
         return view('livewire.equipment.show', [
-            'interfaces' => $interfaces,
+            'interfaces' => $cabling->ports($this->equipment),
             'connections' => $connections,
-            'connByIfaceId' => $connByIfaceId,
+            'connByIfaceId' => $cabling->activeByPort($connections),
             'audits' => $this->activeTab === 'audit'
                 ? $this->equipment->audits()->with('user')->latest()->limit(50)->get()
                 : collect(),

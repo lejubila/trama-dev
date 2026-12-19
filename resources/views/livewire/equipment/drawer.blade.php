@@ -54,17 +54,27 @@
                             @endif
                         </dl>
                     @elseif ($activeTab === 'interfaces')
-                        @if ($equipment->interfaces->isEmpty())
+                        @if ($ports->isEmpty())
                             <p class="text-gray-500">{{ __('equipment.no_interfaces') }}</p>
                         @else
                             <ul class="divide-y divide-gray-200">
-                                @foreach ($equipment->interfaces as $if)
-                                    <li wire:key="d-if-{{ $if->id }}" class="py-2 flex items-center justify-between">
-                                        <div>
+                                @foreach ($ports as $if)
+                                    <li wire:key="d-if-{{ $if->id }}" class="py-2">
+                                        <div class="flex items-center justify-between gap-3">
                                             <div class="font-mono">{{ $if->name }}</div>
-                                            <div class="text-xs text-gray-500">{{ $if->type?->value }} · {{ $if->media?->value }} · {{ $if->status?->value }}</div>
+                                            <div class="font-mono text-xs text-gray-600">{{ $if->ip_address ?? '' }}</div>
                                         </div>
-                                        <div class="font-mono text-xs text-gray-600">{{ $if->ip_address ?? '' }}</div>
+                                        <div class="text-xs text-gray-500">{{ $if->type?->value }} · {{ $if->media?->value }} · {{ $if->status?->value }}</div>
+                                        @if ($if->type === App\Enums\InterfaceType::Virtual)
+                                            @if ($if->backedBy)
+                                                <div class="mt-1 text-xs text-violet-700">{{ __('equipment.via') }} {{ $if->backedBy->equipment?->name }} · <span class="font-mono">{{ $if->backedBy->name }}</span></div>
+                                            @endif
+                                        @elseif ($if->paired)
+                                            <div class="mt-1"><span class="text-xs text-gray-500">{{ __('equipment.col_conn_front') }}:</span> <x-port-cable :equipment="$equipment" :port="$if" :cable="$cableByPort[$if->id] ?? null" /></div>
+                                            <div class="mt-1"><span class="text-xs text-gray-500">{{ __('equipment.col_conn_rear') }}:</span> <x-port-cable :equipment="$equipment" :port="$if->paired" :cable="$cableByPort[$if->paired->id] ?? null" /></div>
+                                        @elseif (! $equipment->isVirtualMachine())
+                                            <div class="mt-1"><span class="text-xs text-gray-500">{{ __('equipment.col_connection') }}:</span> <x-port-cable :equipment="$equipment" :port="$if" :cable="$cableByPort[$if->id] ?? null" /></div>
+                                        @endif
                                     </li>
                                 @endforeach
                             </ul>
@@ -80,17 +90,22 @@
                                         $remote = $c->fromInterface->id === $localIfId ? $c->toInterface : $c->fromInterface;
                                         $local = $c->fromInterface->id === $localIfId ? $c->fromInterface : $c->toInterface;
                                     @endphp
-                                    <li wire:key="d-cn-{{ $c->id }}" class="py-2">
+                                    <li wire:key="d-cn-{{ $c->id }}" class="flex items-start justify-between gap-3 py-2">
+                                        <div class="min-w-0">
                                         <div><span class="font-mono">{{ $local->name }}@if ($local->side) <span class="text-xs text-gray-500">({{ $local->side->value }})</span>@endif</span>
                                             <span class="text-gray-400">↔</span>
                                             <a href="{{ route('equipment.show', $remote->equipment) }}" wire:navigate class="text-indigo-700 hover:underline">{{ $remote->equipment->name }}</a>
                                             <span class="text-gray-400">·</span>
                                             <span class="font-mono">{{ $remote->name }}@if ($remote->side) <span class="text-xs text-gray-500">({{ $remote->side->value }})</span>@endif</span>
                                         </div>
-                                        <div class="text-xs text-gray-500">{{ $c->cable_type }} {{ $c->cable_label ? '· '.$c->cable_label : '' }}</div>
+                                        <div class="text-xs text-gray-500">{{ $c->cable_type }} {{ $c->cable_label ? '· '.$c->cable_label : '' }}{{ $c->status !== App\Enums\ConnectionStatus::Active ? ' · '.$c->status?->value : '' }}</div>
                                         @if ($c->tags->isNotEmpty())
                                             <div class="mt-1"><x-tag-chips :tags="$c->tags" /></div>
                                         @endif
+                                        </div>
+                                        @can('delete', $c)
+                                            <button type="button" data-delete-cable="{{ $c->id }}" wire:click="delete({{ $c->id }})" wire:confirm="{{ __('equipment.delete_conn_confirm', ['local' => $local->name, 'remote' => $remote->equipment->name, 'port' => $remote->name]) }}" title="{{ __('common.delete') }}" aria-label="{{ __('common.delete') }}" class="shrink-0 p-1 text-red-600 hover:text-red-800"><x-icon name="trash" class="h-5 w-5" /></button>
+                                        @endcan
                                     </li>
                                 @endforeach
                             </ul>

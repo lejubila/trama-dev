@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Equipment;
 
-use App\Models\Connection;
+use App\Livewire\Connections\Concerns\RemovesCables;
 use App\Models\Equipment;
+use App\Services\Connections\DeviceCabling;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\On;
@@ -19,6 +20,8 @@ use Livewire\Component;
  */
 class Drawer extends Component
 {
+    use RemovesCables;
+
     public bool $open = false;
 
     public ?Equipment $equipment = null;
@@ -29,7 +32,7 @@ class Drawer extends Component
     public function load(int $id): void
     {
         $eq = Equipment::query()
-            ->with(['rack.room.site', 'interfaces', 'tags'])
+            ->with(['rack.room.site', 'tags'])
             ->findOrFail($id);
 
         $this->authorize('view', $eq);
@@ -52,26 +55,20 @@ class Drawer extends Component
             : 'general';
     }
 
-    public function render(): View
+    public function render(DeviceCabling $cabling): View
     {
         $audits = $this->equipment !== null && $this->activeTab === 'audit'
             ? $this->equipment->audits()->latest()->limit(20)->get()
             : new Collection;
 
-        $connections = $this->equipment !== null && $this->activeTab === 'connections'
-            ? Connection::query()
-                ->with(['fromInterface.equipment', 'toInterface.equipment', 'tags'])
-                ->where(function ($q): void {
-                    $ifIds = $this->equipment->interfaces->pluck('id')->all();
-                    $q->whereIn('from_interface_id', $ifIds)
-                        ->orWhereIn('to_interface_id', $ifIds);
-                })
-                ->get()
-            : new Collection;
+        $cabled = $this->equipment !== null && in_array($this->activeTab, ['interfaces', 'connections'], true);
+        $connections = $cabled ? $cabling->connections($this->equipment) : new Collection;
 
         return view('livewire.equipment.drawer', [
             'audits' => $audits,
             'connections' => $connections,
+            'ports' => $cabled && $this->activeTab === 'interfaces' ? $cabling->ports($this->equipment) : new Collection,
+            'cableByPort' => $cabling->activeByPort($connections),
         ]);
     }
 }
