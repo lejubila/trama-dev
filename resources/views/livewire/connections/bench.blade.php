@@ -1,4 +1,4 @@
-<div x-data="patchBench({{ \Illuminate\Support\Js::from($equipmentId) }})" data-cables="{{ json_encode($cables) }}" @keydown.escape.window="clear()">
+<div x-data="patchBench({{ \Illuminate\Support\Js::from(['device' => $equipmentId, 'canConnect' => $canConnect]) }})" data-cables="{{ json_encode($cables) }}" @keydown.escape.window="$wire.fromId || $wire.connectionId ? $wire.closeCable() : clear()">
     <x-page-header :title="__('connections.bench_title')" :subtitle="__('connections.bench_subtitle')">
         <a href="{{ route('connections.index') }}" wire:navigate class="text-sm text-gray-600 hover:text-gray-800 dark:text-slate-300">{{ __('connections.bench_back') }}</a>
     </x-page-header>
@@ -35,7 +35,9 @@
             <span class="inline-flex items-center gap-1"><span class="inline-block h-4 w-6 rounded-sm border-2 border-dashed border-gray-400"></span>{{ __('connections.bench_rear') }}</span>
         </p>
 
-        <div x-ref="bench" class="relative">
+        @if ($canConnect)<p class="mb-3 text-sm text-gray-600 dark:text-slate-300">{{ __('connections.bench_how') }}</p>@endif
+
+        <div x-ref="bench" @pointerdown="grab($event)" @pointermove.window="drag($event)" @pointerup.window="drop($event)" @pointercancel.window="drop(null)" @keydown="walk($event)" class="relative select-none">
             <div @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-2' => $b !== ''])>
                 @foreach ($sides as $side => $content)
                     <div wire:key="side-{{ $side }}" class="min-w-0 space-y-3">
@@ -68,9 +70,41 @@
                 </div>
                 <button type="button" @click="clear()" aria-label="{{ __('common.close') }}" class="px-2 text-gray-500 hover:text-gray-800 dark:hover:text-white"><x-icon name="x-mark" class="h-4 w-4" /></button>
             </div>
-            <template x-if="cable && far.place">
-                <button type="button" @click="jump()" class="mt-2 text-sm text-indigo-600 hover:underline dark:text-indigo-300">{{ __('connections.bench_jump') }}</button>
+            <p x-show="origin !== null" class="mt-1 text-xs text-gray-600 dark:text-slate-300">{{ __('connections.bench_pick_second') }}</p>
+            <template x-if="cable">
+                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                    <button type="button" x-show="far.place" data-jump @click="jump()" class="text-indigo-600 hover:underline dark:text-indigo-300">{{ __('connections.bench_jump') }}</button>
+                    @if ($canConnect)
+                        <button type="button" data-edit @click="$wire.edit(cable.id)" class="text-indigo-600 hover:underline dark:text-indigo-300">{{ __('common.edit') }}</button>
+                        <button type="button" data-decommission @click="if (confirm({{ \Illuminate\Support\Js::from(__('connections.decommission_confirm')) }})) $wire.decommission(cable.id)" class="text-amber-600 hover:underline">{{ __('connections.decommission') }}</button>
+                        <button type="button" data-unplug @click="if (confirm({{ \Illuminate\Support\Js::from(__('connections.delete_confirm')) }})) $wire.delete(cable.id)" class="text-red-600 hover:underline">{{ __('connections.bench_unplug') }}</button>
+                    @endif
+                </div>
             </template>
+        </div>
+    @endif
+
+    @if ($dialog !== null)
+        <div wire:key="cable-{{ $connectionId ?? $fromId.'-'.$toId }}" x-trap="true" role="dialog" aria-modal="true" aria-labelledby="cable-title" class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-md shadow-lg my-auto w-full max-w-lg p-6">
+                <h2 id="cable-title" class="text-lg font-semibold dark:text-slate-100">{{ __($connectionId !== null ? 'connections.edit_title' : 'connections.new') }}</h2>
+                <p class="mt-1 mb-4 break-words text-sm text-gray-600 dark:text-slate-300">{{ $dialog['from'] }} <span aria-hidden="true">↔</span> {{ $dialog['to'] }}</p>
+                <form wire:submit="save">
+                    @error('cable')<p class="mb-3 text-sm text-red-600">{{ $message }}</p>@enderror
+                    @if ($dialog['problem'] !== null)
+                        <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                            <p>{{ __('connections.bench_problem_'.$dialog['problem']) }}</p>
+                            <label class="mt-2 flex items-center gap-2"><input type="checkbox" wire:model="acceptMismatch" class="rounded border-amber-400 text-amber-600" /> {{ __('connections.bench_accept_mismatch') }}</label>
+                            @error('acceptMismatch')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                    @endif
+                    <x-cable-fields :color-presets="$colorPresets" :all-tags="$allTags" :color="$color" />
+                    <div class="mt-6 flex justify-end gap-x-2">
+                        <button type="button" wire:click="closeCable" class="rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-slate-700">{{ __('common.cancel') }}</button>
+                        <button type="submit" class="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">{{ __($connectionId !== null ? 'connections.save_changes' : 'connections.create') }}</button>
+                    </div>
+                </form>
+            </div>
         </div>
     @endif
 </div>

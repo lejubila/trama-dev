@@ -25,7 +25,9 @@ it('matches media and side in both directions', function (array $a, array $b, bo
     $rules = new PortCompatibility;
 
     expect($rules->compatible(port(...$a), port(...$b)))->toBe($expected)
-        ->and($rules->compatible(port(...$b), port(...$a)))->toBe($expected);
+        ->and($rules->compatible(port(...$b), port(...$a)))->toBe($expected)
+        // The browser compares the kinds instead.
+        ->and($rules->kind(port(...$a)) === $rules->kind(port(...$b)))->toBe($expected);
 })->with([
     'copper ports' => [['copper'], ['copper'], true],
     'fiber ports' => [['fiber'], ['fiber'], true],

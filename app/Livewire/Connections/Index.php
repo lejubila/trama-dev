@@ -6,6 +6,7 @@ namespace App\Livewire\Connections;
 
 use App\Enums\ConnectionStatus;
 use App\Livewire\Concerns\RemembersFilters;
+use App\Livewire\Connections\Concerns\RemovesCables;
 use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\Tag;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
 #[Layout('layouts.app')]
 class Index extends Component
 {
-    use RemembersFilters, WithPagination;
+    use RemembersFilters, RemovesCables, WithPagination;
 
     #[Url(except: '')]
     public string $search = '';
@@ -48,22 +49,6 @@ class Index extends Component
         $this->reset(['search', 'statusFilter', 'equipmentFilter', 'portFilter', 'tagFilter']);
         $this->persistFilters();
         $this->resetPage();
-    }
-
-    public function delete(int $id): void
-    {
-        $c = Connection::query()->findOrFail($id);
-        $this->authorize('delete', $c);
-        $c->delete();
-        $this->dispatch('toast', type: 'success', message: __('connections.toast_deleted'));
-    }
-
-    public function decommission(int $id): void
-    {
-        $c = Connection::query()->findOrFail($id);
-        $this->authorize('update', $c);
-        $c->update(['status' => ConnectionStatus::Decommissioned]);
-        $this->dispatch('toast', type: 'success', message: __('connections.toast_decommissioned'));
     }
 
     public function render(): View

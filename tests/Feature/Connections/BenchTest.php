@@ -3,20 +3,24 @@
 declare(strict_types=1);
 
 use App\Actions\Interfaces\CreateKeystonePair;
+use App\Enums\ConnectionStatus;
 use App\Enums\EquipmentType;
 use App\Enums\UserRole;
 use App\Livewire\Connections\Bench;
+use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
 use App\Models\Rack;
 use App\Models\Room;
 use App\Models\Site;
+use App\Models\Tag;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Connections\BenchData;
 use App\Services\ConnectionService;
 use App\Support\PortLabels;
 use App\Support\Tenancy\TenantContext;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -175,3 +179,102 @@ it('shortens port names without making two look alike', function (array $names, 
     'still the same' => [['Gi1/0/1', 'Gi2/0/1'], ['Gi1/0/1', 'Gi2/0/1']],
     'no number' => [['internal', 'enx00e04c880d5c'], ['internal', 'enx00e04c880d5c']],
 ]);
+
+it('connects two ports and proposes the same cable for the next ones', function (): void {
+    $s = benchScene();
+    $panel = $s['pp']->interfaces()->where('side', 'front')->firstOrFail();
+    [$p1, $p2, $p3] = [benchPort($s['sw'], 'p1'), benchPort($s['sw'], 'p2'), benchPort($s['sw'], 'p3')];
+    $tag = Tag::factory()->create();
+
+    $bench = Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])
+        ->call('connect', $p1->getKey(), $panel->getKey())
+        ->assertSee('SW · p1')
+        ->set('cableType', 'utp_cat6a')->set('color', '#2563EB')->set('cableLabel', 'L1')->set('notes', 'n')->set('selectedTagIds', [$tag->getKey()])
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('fromId', null);
+
+    $cable = Connection::query()->firstOrFail();
+    expect($cable)->cable_type->toBe('utp_cat6a')->cable_label->toBe('L1')
+        ->and($cable->tags()->count())->toBe(1)
+        ->and($bench->viewData('busy'))->toHaveKeys([$p1->getKey(), $panel->getKey()]);
+
+    $bench->call('connect', $p2->getKey(), $p3->getKey())
+        ->assertSet('cableType', 'utp_cat6a')->assertSet('color', '#2563EB')->assertSet('selectedTagIds', [$tag->getKey()])
+        ->assertSet('cableLabel', '')->assertSet('notes', '');
+});
+
+it('proposes a fiber cable for fiber ports', function (): void {
+    $s = benchScene();
+    $fiber = fn (string $n) => benchPort($s['sw'], $n, ['type' => 'fiber', 'media' => 'fiber']);
+
+    Livewire::test(Bench::class)->call('connect', $fiber('t1')->getKey(), $fiber('t2')->getKey())->assertSet('cableType', 'fiber_om3');
+});
+
+it('asks to confirm ports that do not match', function (string $side, string $media, string $problem): void {
+    $s = benchScene();
+    $to = app(CreateKeystonePair::class)->execute($s['pp'], ['name' => '9', 'media' => $media])[$side === 'front' ? 0 : 1];
+
+    Livewire::test(Bench::class)
+        ->call('connect', benchPort($s['sw'], 'p1')->getKey(), $to->getKey())
+        ->assertSee(__("connections.bench_problem_{$problem}"))
+        ->call('save')->assertHasErrors('acceptMismatch')
+        ->tap(fn () => expect(Connection::query()->count())->toBe(0))
+        ->set('acceptMismatch', true)
+        ->call('save')->assertHasNoErrors();
+
+    expect(Connection::query()->count())->toBe(1);
+})->with([
+    'copper with fiber' => ['front', 'fiber', 'media'],
+    'port with rear' => ['rear', 'copper', 'side'],
+]);
+
+it('never connects a busy port, not even if it was taken meanwhile', function (): void {
+    $s = benchScene();
+    [$a, $b, $c] = [benchPort($s['sw'], 'a'), benchPort($s['sw'], 'b'), benchPort($s['sw'], 'c')];
+    $bench = Livewire::test(Bench::class)->call('connect', $a->getKey(), $b->getKey());
+    app(ConnectionService::class)->connect($b, $c, ['cable_type' => 'utp_cat6']);
+
+    $bench->call('save')->assertHasErrors('cable')
+        ->call('closeCable')
+        ->call('connect', $a->getKey(), $b->getKey())->assertSet('fromId', null)->assertDispatched('toast', type: 'error');
+
+    expect(Connection::query()->count())->toBe(1);
+});
+
+it('edits, decommissions and unplugs a cable', function (): void {
+    $s = benchScene();
+    $cable = fn (string $x, string $y) => app(ConnectionService::class)->connect(benchPort($s['sw'], $x), benchPort($s['sw'], $y), ['cable_type' => 'utp_cat6', 'cable_label' => $x]);
+    [$one, $two] = [$cable('a', 'b'), $cable('c', 'd')];
+
+    Livewire::test(Bench::class)
+        ->call('edit', $one->getKey())->assertSet('cableLabel', 'a')
+        ->set('cableLabel', 'new')->call('save')->assertHasNoErrors()->assertSet('connectionId', null)
+        ->call('decommission', $one->getKey())
+        ->call('delete', $two->getKey());
+
+    expect($one->fresh())->cable_label->toBe('new')->status->toBe(ConnectionStatus::Decommissioned)
+        ->and($two->fresh())->toBeNull();
+});
+
+it('lets read-only users change nothing', function (string $method): void {
+    $s = benchScene(UserRole::Cliente);
+    [$a, $b, $c] = [benchPort($s['sw'], 'a'), benchPort($s['sw'], 'b'), benchPort($s['sw'], 'c')];
+    $cable = app(ConnectionService::class)->connect($a, $b, ['cable_type' => 'utp_cat6']);
+
+    $bench = Livewire::test(Bench::class)->assertDontSee(__('connections.bench_how'))->assertDontSee(__('connections.bench_unplug'));
+    $bench->call($method, ...($method === 'connect' ? [$c->getKey(), $a->getKey()] : [$cable->getKey()]))->assertForbidden();
+
+    expect($cable->fresh()->status)->toBe(ConnectionStatus::Active);
+})->with(['connect', 'edit', 'decommission', 'delete']);
+
+it('cannot reach ports and cables of another customer', function (): void {
+    $other = benchScene();
+    [$a, $b, $free] = [benchPort($other['sw'], 'a'), benchPort($other['sw'], 'b'), benchPort($other['sw'], 'c')];
+    $cable = app(ConnectionService::class)->connect($a, $b, ['cable_type' => 'utp_cat6']);
+    $mine = benchPort(benchScene()['sw'], 'p1');
+
+    foreach ([['connect', $mine->getKey(), $free->getKey()], ['edit', $cable->getKey()], ['delete', $cable->getKey()], ['decommission', $cable->getKey()]] as $call) {
+        expect(fn () => Livewire::test(Bench::class)->call(...$call))->toThrow(ModelNotFoundException::class);
+    }
+});

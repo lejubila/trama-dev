@@ -25,7 +25,7 @@ use Illuminate\Support\Collection;
  * them) or "none" (devices without a position).
  *
  * @phpstan-type Place array{token: string, name: string}
- * @phpstan-type Port array{id: int, name: string, label: string, fiber: bool, rear: bool}
+ * @phpstan-type Port array{id: int, name: string, label: string, kind: string, fiber: bool, rear: bool}
  * @phpstan-type Panel array{id: int, name: string, type: string, rack: string|null, columns: list<list<Port>>}
  * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null}
  * @phpstan-type Cable array{id: int, type: string, label: string|null, length: string|null, color: string, ends: array{End, End}}
@@ -36,6 +36,8 @@ class BenchData
 
     /** Colour of a cable that has none of its own. */
     private const DEFAULT_COLOR = '#64748B';
+
+    public function __construct(private readonly PortCompatibility $rules) {}
 
     /**
      * Every place of the customer, grouped by site and room.
@@ -200,6 +202,7 @@ class BenchData
             'id' => (int) $if->getKey(),
             'name' => $if->name,
             'label' => $labels[$if->name],
+            'kind' => $this->rules->kind($if),
             'fiber' => $if->media === InterfaceMedia::Fiber,
             'rear' => $if->isRear(),
         ];

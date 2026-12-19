@@ -14,13 +14,40 @@ use App\Models\NetworkInterface;
  */
 class PortCompatibility
 {
+    public const MEDIA = 'media';
+
+    public const SIDE = 'side';
+
+    /**
+     * Ports of the same kind are compatible: lets the browser light up the
+     * right ones without knowing the rules.
+     */
+    public function kind(NetworkInterface $port): string
+    {
+        return ($port->media->value ?? 'none').'-'.($port->isRear() ? 'rear' : 'front');
+    }
+
     /**
      * Same media, and a rear only with a rear: backbone cables run between
      * the backs of patch panels and wall outlets, patch cords never do.
      */
     public function compatible(NetworkInterface $a, NetworkInterface $b): bool
     {
-        return $a->media === $b->media && $a->isRear() === $b->isRear();
+        return $this->problem($a, $b) === null;
+    }
+
+    /**
+     * Why the two ports do not match, or null if they do.
+     *
+     * @return self::MEDIA|self::SIDE|null
+     */
+    public function problem(NetworkInterface $a, NetworkInterface $b): ?string
+    {
+        return match (true) {
+            $a->media !== $b->media => self::MEDIA,
+            $a->isRear() !== $b->isRear() => self::SIDE,
+            default => null,
+        };
     }
 
     /**

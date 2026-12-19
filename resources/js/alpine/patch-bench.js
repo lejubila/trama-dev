@@ -1,14 +1,17 @@
 /**
  * Patching bench: which port or device is selected, and the cable lines.
- * The ports are rendered by the server; nothing here decides what may be
- * connected.
+ * The ports are rendered by the server, which also decides what may be
+ * connected: here two ports match when their data-kind is the same.
  *
  * The cables come from the root element's data-cables attribute, read again
  * after every Livewire update.
  */
 const SVG = 'http://www.w3.org/2000/svg';
 
-export default (focusDevice = null) => ({
+/** Pixels the pointer must travel before a click becomes a drag. */
+const DRAG_FROM = 6;
+
+export default ({ device: focusDevice = null, canConnect = false } = {}) => ({
     cables: [],
     port: null,
     device: null,
@@ -48,6 +51,7 @@ export default (focusDevice = null) => ({
         this.$nextTick(() => {
             if (this._jumpTo != null && this.element(this._jumpTo)) this.show(this._jumpTo);
             else if (this.port !== null && !this.element(this.port)) this.clear();
+            else if (this.port !== null) this.portName = this.element(this.port).getAttribute('aria-label');
             this._jumpTo = null;
             this.draw();
         });
@@ -57,8 +61,15 @@ export default (focusDevice = null) => ({
         return this.$root.querySelector(`[data-port="${port}"]`);
     },
 
+    /** A port was clicked: the second free one in a row makes a cable. */
     pick(port) {
+        if (this._dropped) return; // the click that ends a drag
         if (this.port === port) return this.clear();
+        if (this.origin !== null && this.free(port)) return this.$wire.connect(this.origin, port);
+        this.select(port);
+    },
+
+    select(port) {
         this.port = port;
         this.device = null;
         this.portName = this.element(port).getAttribute('aria-label');
@@ -78,6 +89,79 @@ export default (focusDevice = null) => ({
         this.draw();
     },
 
+    free(port) {
+        return !this.cables.some((c) => c.ends.some((e) => e.port === port));
+    },
+
+    /** Free port waiting for the other end of a new cable. */
+    get origin() {
+        return canConnect && this.port !== null && this.free(this.port) ? this.port : null;
+    },
+
+    /** Ports that do not suit the one waiting for its other end. */
+    dimmed(el) {
+        if (this.origin === null) return false;
+        const port = Number(el.dataset.port);
+        return port !== this.origin && (!this.free(port) || el.dataset.kind !== this.element(this.origin)?.dataset.kind);
+    },
+
+    // Dragging is for mouse and pen. With a finger it would fight with
+    // scrolling the page, so there the two ports are tapped one by one.
+    grab(event) {
+        const port = Number(event.target.closest('[data-port]')?.dataset.port);
+        if (!canConnect || !port || event.pointerType === 'touch' || event.button !== 0 || !this.free(port)) return;
+        this._drag = { port, x: event.clientX, y: event.clientY, moving: false };
+    },
+
+    drag(event) {
+        const drag = this._drag;
+        if (!drag) return;
+        if (!drag.moving && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_FROM) return;
+        if (!drag.moving) this.select(drag.port);
+        Object.assign(drag, { moving: true, x: event.clientX, y: event.clientY });
+        this.draw();
+    },
+
+    drop(event) {
+        const drag = this._drag;
+        this._drag = null;
+        if (!drag?.moving) return;
+        this.draw();
+        if (!event) return;
+
+        this._dropped = true;
+        setTimeout(() => (this._dropped = false));
+        const port = Number(document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-port]')?.dataset.port);
+        if (!port || port === drag.port) return;
+        if (this.free(port)) this.$wire.connect(drag.port, port);
+        else this.select(port); // shows which cable is in the way
+    },
+
+    /** Arrow keys move between ports as they are laid out on screen. */
+    walk(event) {
+        const from = event.target.closest('[data-port]');
+        const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+        if (!from || !step) return;
+        event.preventDefault();
+
+        const at = (el) => {
+            const r = el.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+        };
+        const [x, y] = at(from);
+        let best = null;
+        for (const el of this.$root.querySelectorAll('[data-port]')) {
+            const [dx, dy] = [at(el)[0] - x, at(el)[1] - y];
+            const along = dx * step[0] + dy * step[1];
+            const across = Math.abs(step[0] ? dy : dx);
+            // Sideways stays on the row; up and down takes the nearest one.
+            if (along < 5 || (step[0] && across > 5)) continue;
+            const score = along + across * 2;
+            if (!best || score < best.score) best = { el, score };
+        }
+        best?.el.focus();
+    },
+
     get cable() {
         return this.cables.find((c) => c.ends.some((e) => e.port === this.port)) ?? null;
     },
@@ -93,8 +177,7 @@ export default (focusDevice = null) => ({
     },
 
     show(port) {
-        this.port = null;
-        this.pick(port);
+        this.select(port);
         this.element(port).scrollIntoView({ block: 'center', behavior: 'smooth' });
         this.element(port).focus({ preventScroll: true });
     },
@@ -136,6 +219,11 @@ export default (focusDevice = null) => ({
             const d = `M${from} C${from[0]},${from[1] + (fromDown ? bend : -bend)} ${to[0]},${to[1] + (toDown ? bend : -bend)} ${to}`;
             // A dark edge keeps white and yellow cables visible on white.
             lines.push(this.path(d, '#334155', 5), this.path(d, cable.color, 3));
+        }
+        if (this._drag?.moving) {
+            const a = box(this._drag.port);
+            const to = [this._drag.x - origin.x, this._drag.y - origin.y];
+            lines.push(this.path(`M${edge(a, this._drag.y > a.top)} L${to}`, '#4F46E5', 3));
         }
         svg.replaceChildren(...lines);
     },

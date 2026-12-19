@@ -14,8 +14,8 @@
                 @foreach ($column as $port)
                     @php($cable = $busy[$port['id']] ?? null)
                     @php($title = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').' — '.($cable ? __('connections.bench_goes_to', ['port' => ($cable['to']['device'] ?? '?').' · '.$cable['to']['name']]) : __('connections.bench_free')))
-                    <button type="button" data-port="{{ $port['id'] }}" title="{{ $title }}" aria-label="{{ $title }}" @click="pick({{ $port['id'] }})" :aria-pressed="port === {{ $port['id'] }}"
-                            :class="port === {{ $port['id'] }} && 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-800'"
+                    <button type="button" data-port="{{ $port['id'] }}" data-kind="{{ $port['kind'] }}" tabindex="{{ $loop->first && $loop->parent->first ? 0 : -1 }}" title="{{ $title }}" aria-label="{{ $title }}" @click="pick({{ $port['id'] }})" :aria-pressed="port === {{ $port['id'] }}"
+                            :class="{ 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-800': port === {{ $port['id'] }}, 'opacity-30': dimmed($el) }"
                             @class([
                                 'relative h-10 min-w-10 max-w-24 truncate border-2 px-1 text-[11px] font-medium tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
                                 'rounded-full' => $port['fiber'],
