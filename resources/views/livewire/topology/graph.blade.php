@@ -297,9 +297,9 @@
                         @click="$dispatch('topology-toggle-linking')"
                         :aria-pressed="linking"
                         :class="linking ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600'"
-                        class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap"
+                        class="rounded border shadow-sm px-2 py-1 text-xs whitespace-nowrap inline-flex items-center gap-1"
                         title="{{ __('topology.link_title') }}"
-                    >{{ __('topology.link') }}</button>
+                    ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>{{ __('topology.link') }}</button>
                 @endif
 
                 {{-- Phones: the filters button above, as an icon. --}}
