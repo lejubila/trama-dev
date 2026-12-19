@@ -19,5 +19,5 @@ Versione della libreria usata: commit
 `c42266a9adb1222dd245a389cd94e5e5607f504b` (18 dicembre 2026).
 
 Gli uuid sono stabili: rigenerare non crea doppioni. Se cambia il contenuto
-di template già distribuiti, aumenta la loro `revision` in `generate.py`:
+di template già distribuiti, aumenta la loro revisione (`rev` in `manual.py`):
 le installazioni esistenti aggiornano solo con una revisione più alta.

@@ -10,12 +10,20 @@ ser (RJ45 serial), db9 (DB9 serial), con (serial, connector unknown),
 in/X out/X flt/X (power inlet, outlet, filtered-only outlet with connector X).
 
 Rows: (type, vendor, [models], ports, {u: rack units, mounted: bool, desc,
-source: where the data comes from, when it was checked}).
+source: where the data comes from, when it was checked,
+rev: raise it when a template already distributed changes}).
 """
 
 WIFI = 'Wi-Fi:wifi'
 PC = 'LAN:1g'
-NETHSHOP = 'Porte da nethshop.nethesis.it (dicembre 2026), numerate come sul pannello. Il produttore può cambiare le specifiche senza preavviso.'
+
+
+def eth(first, count, spec):
+    """NethSecurity names its ports eth0, eth1…"""
+    return ','.join(f'eth{i}:{spec}' for i in range(first, first + count))
+
+
+NETHSHOP = 'Porte da nethshop.nethesis.it (dicembre 2026), con i nomi usati da NethSecurity. Il produttore può cambiare le specifiche senza preavviso.'
 PCW = 'LAN:1g,' + WIFI
 
 ROWS = [
@@ -192,7 +200,7 @@ ROWS = [
     ('virtual_machine', 'Microsoft', ['Windows Server 2019', 'Windows Server 2022', 'Windows Server 2025', 'Windows 10', 'Windows 11'], 'Ethernet:nic', {}),
     ('virtual_machine', 'Linux', ['Debian 12', 'Debian 13', 'Ubuntu Server 22.04 LTS', 'Ubuntu Server 24.04 LTS', 'Rocky Linux 9', 'AlmaLinux 9', 'Red Hat Enterprise Linux 9', 'SUSE Linux Enterprise Server 15'], 'eth0:nic', {}),
     ('virtual_machine', 'Nethesis', ['NethServer 8', 'NethVoice'], 'eth0:nic', {}),
-    ('virtual_machine', 'Nethesis', ['NethSecurity 8'], 'lan:nic,wan:nic', {}),
+    ('virtual_machine', 'Nethesis', ['NethSecurity 8'], eth(0, 2, 'nic'), {'rev': 2}),
     ('virtual_machine', 'OPNsense', ['OPNsense'], 'vtnet0 (LAN):nic,vtnet1 (WAN):nic', {}),
     ('virtual_machine', 'Netgate', ['pfSense'], 'vtnet0 (WAN):nic,vtnet1 (LAN):nic', {}),
     ('virtual_machine', 'MikroTik', ['Cloud Hosted Router (CHR)'], 'ether1:nic,ether2:nic', {}),
@@ -213,12 +221,12 @@ ROWS = [
     ('firewall', 'Generico', ['Appliance OPNsense/pfSense – 4 LAN 2.5G'], 'LAN *4:2g5', {}),
     ('firewall', 'Generico', ['Appliance OPNsense/pfSense – 6 LAN 2.5G'], 'LAN *6:2g5', {}),
     ('firewall', 'Generico', ['Appliance OPNsense/pfSense 1U – 6 LAN + 2 SFP+'], 'LAN *6:1g,SFP+ *2:sfp+', {'u': 1, 'mounted': True}),
-    ('firewall', 'Nethesis', ['SecurityBox Z1+'], 'Port *4:2g5,Console:db9', {'u': 2, 'source': NETHSHOP, 'desc': 'Desktop; in rack con il vassoio opzionale, che occupa 2U.'}),
-    ('firewall', 'Nethesis', ['SecurityBox Z3+'], 'Port *6:2g5,Console:ser', {'mounted': True, 'source': NETHSHOP}),
-    ('firewall', 'Nethesis', ['SecurityBox Z7'], ','.join(f'Port {i}:2g5' for i in range(6)) + ',Console:ser', {'mounted': True, 'source': NETHSHOP}),
-    ('firewall', 'Nethesis', ['SecurityBox Z7 SFP+'], 'Port 0:sfp+,Port 1:sfp+,' + ','.join(f'Port {i}:2g5' for i in range(2, 8)) + ',Console:ser', {'mounted': True, 'source': NETHSHOP}),
-    ('firewall', 'Nethesis', ['SecurityBox Z11'], ','.join(f'Port {i}:sfp+' for i in range(4)) + ',' + ','.join(f'Port {i}:2g5' for i in range(4, 12)) + ',Console:ser', {'mounted': True, 'source': NETHSHOP}),
-    ('firewall', 'Nethesis', ['SecurityBox S30-3P'], 'Port *3:1g,Console:con', {'desc': 'NethSecurity 7; staffe rack opzionali.', 'source': 'Porte da nethshop.nethesis.it (dicembre 2026); la numerazione non è visibile nelle foto: controllala sul dispositivo.'}),
+    ('firewall', 'Nethesis', ['SecurityBox Z1+'], eth(0, 4, '2g5') + ',Console:db9', {'rev': 2, 'u': 2, 'source': NETHSHOP, 'desc': 'Desktop; in rack con il vassoio opzionale, che occupa 2U. Sul pannello le porte sono numerate da 1: la 1 è eth0.'}),
+    ('firewall', 'Nethesis', ['SecurityBox Z3+'], eth(0, 6, '2g5') + ',Console:ser', {'rev': 2, 'mounted': True, 'source': NETHSHOP, 'desc': 'Sul pannello le porte sono numerate da 1: la 1 è eth0.'}),
+    ('firewall', 'Nethesis', ['SecurityBox Z7'], eth(0, 6, '2g5') + ',Console:ser', {'rev': 2, 'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox Z7 SFP+'], eth(0, 2, 'sfp+') + ',' + eth(2, 6, '2g5') + ',Console:ser', {'rev': 2, 'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox Z11'], eth(0, 4, 'sfp+') + ',' + eth(4, 8, '2g5') + ',Console:ser', {'rev': 2, 'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox S30-3P'], eth(0, 3, '1g') + ',Console:con', {'rev': 2, 'desc': 'NethSecurity 7; staffe rack opzionali.', 'source': 'Porte da nethshop.nethesis.it (dicembre 2026); le foto non mostrano le porte: controlla sul dispositivo a quale corrisponde eth0.'}),
     ('firewall', 'Nethesis', ['NethSecurity 8 – 4 porte'], 'eth0:1g,eth1:1g,eth2:1g,eth3:1g', {}),
     ('firewall', 'Nethesis', ['NethSecurity 8 – 6 porte'], 'eth0:1g,eth1:1g,eth2:1g,eth3:1g,eth4:1g,eth5:1g', {'u': 1, 'mounted': True}),
     ('router', 'Generico', ['Router / modem operatore – 4 LAN + Wi-Fi'], 'WAN:1g,LAN *4:1g,' + WIFI, {}),

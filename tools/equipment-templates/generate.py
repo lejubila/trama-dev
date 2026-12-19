@@ -181,11 +181,11 @@ def parse_ports(spec):
     return ports
 
 
-def template(kind, vendor, model, ports, height, mounted, description, key=None):
+def template(kind, vendor, model, ports, height, mounted, description, key=None, revision=1):
     name = model if model.lower().startswith(vendor.lower()) else f'{vendor} {model}'
     if vendor == 'Generico':
         name = model
-    return {'uuid': str(uuid.uuid5(NAMESPACE, key or f'{kind}|{vendor}|{model}')), 'revision': 1, 'name': name[:120], 'type': kind,
+    return {'uuid': str(uuid.uuid5(NAMESPACE, key or f'{kind}|{vendor}|{model}')), 'revision': revision, 'name': name[:120], 'type': kind,
             'vendor': None if vendor == 'Generico' else vendor[:80], 'model': None if vendor == 'Generico' else model[:80],
             'description': description, 'position_u_height': max(1, min(60, int(-(-float(height) // 1)))), 'mounted': mounted,
             'custom_fields': {}, 'icon': None, 'interfaces': unique(ports)}
@@ -279,7 +279,7 @@ def main():
             description = opt.get('source') or (GENERIC if vendor == 'Generico' else BY_HAND)
             if opt.get('desc'):
                 description = opt['desc'] + ' ' + description
-            add(template(kind, vendor, model, parse_ports(spec), opt.get('u', 1), mounted, description))
+            add(template(kind, vendor, model, parse_ports(spec), opt.get('u', 1), mounted, description, revision=opt.get('rev', 1)))
 
     os.makedirs(out, exist_ok=True)
     for old in glob.glob(os.path.join(out, '*.trama-templates.zip')):
