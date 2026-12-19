@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Equipment\Concerns;
 
+use App\Enums\EquipmentType;
 use App\Models\EquipmentTemplate;
 use App\Support\Tenancy\TenantContext;
 
@@ -20,10 +21,13 @@ trait UsesEquipmentTemplate
     /** Text typed in the picker: with the bundled catalogue there are thousands of templates. */
     public string $templateSearch = '';
 
+    public string $templateType = '';
+
     protected function resetTemplate(): void
     {
         $this->templateId = null;
         $this->templateSearch = '';
+        $this->templateType = '';
     }
 
     /**
@@ -39,6 +43,7 @@ trait UsesEquipmentTemplate
         }
 
         $this->templateSearch = '';
+        $this->templateType = '';
         $this->type = $template->type->value;
         $this->vendor = (string) ($template->vendor ?? '');
         $this->modelName = (string) ($template->model ?? '');
@@ -69,11 +74,11 @@ trait UsesEquipmentTemplate
      * State of the picker: the chosen template, or the first matches of the
      * search, the customer's own templates before the globals.
      *
-     * @return array{available: bool, query: string, chosen: array{id: int, name: string, meta: string}|null, groups: array<string, array<int, array{id: int, name: string, meta: string}>>, note: string|null}
+     * @return array{available: bool, query: string, chosen: array{id: int, name: string, meta: string}|null, types: array<string, list<EquipmentType>>, groups: array<string, array<int, array{id: int, name: string, meta: string}>>, note: string|null}
      */
     protected function templateOptions(): array
     {
-        $state = ['available' => false, 'query' => $this->templateSearch, 'chosen' => null, 'groups' => [], 'note' => null];
+        $state = ['available' => false, 'query' => $this->templateSearch, 'chosen' => null, 'types' => [], 'groups' => [], 'note' => null];
         if (! auth()->user()?->can('viewAny', EquipmentTemplate::class)) {
             return $state;
         }
@@ -85,7 +90,8 @@ trait UsesEquipmentTemplate
 
         $limit = 50;
         $visible = EquipmentTemplate::query()->visibleTo(TenantContext::id());
-        $query = (clone $visible)->search($this->templateSearch, withType: true);
+        $query = (clone $visible)->search($this->templateSearch, withType: true)
+            ->when($this->templateType !== '', fn ($q) => $q->where('type', $this->templateType));
         $matches = (clone $query)->count();
         $found = $query
             ->orderByRaw('tenant_id IS NULL')
@@ -99,7 +105,13 @@ trait UsesEquipmentTemplate
             $state['groups'][$group][$index] = $this->templateRow($template);
         }
 
-        $state['available'] = $matches > 0 || $visible->exists();
+        // Only the types there is something to choose from.
+        $used = $visible->toBase()->distinct()->pluck('type')->all();
+        foreach (EquipmentType::groupedCases() as $label => $cases) {
+            $state['types'][$label] = array_values(array_filter($cases, fn (EquipmentType $type): bool => in_array($type->value, $used, true)));
+        }
+        $state['types'] = array_filter($state['types']);
+        $state['available'] = $used !== [];
         $state['note'] = match (true) {
             $matches === 0 => __('templates.picker_empty'),
             $matches > $limit => __('templates.picker_refine', ['shown' => $limit, 'count' => $matches]),

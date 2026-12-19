@@ -71,6 +71,8 @@ return [
     'picker_label' => 'From template',
     'picker_search' => 'Search by vendor, model or type…',
     'picker_clear' => 'Remove the template',
+    'picker_type' => 'Filter by type',
+    'picker_all_types' => 'All types',
     'picker_empty' => 'No template found',
     'picker_refine' => 'Showing the first :shown of :count: type a few more words.',
     'picker_preview' => '{0} The template has no interfaces|{1} :count interface will be created|[2,*] :count interfaces will be created',

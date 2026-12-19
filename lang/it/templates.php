@@ -71,6 +71,8 @@ return [
     'picker_label' => 'Da template',
     'picker_search' => 'Cerca per produttore, modello o tipo…',
     'picker_clear' => 'Togli il template',
+    'picker_type' => 'Filtra per tipo',
+    'picker_all_types' => 'Tutti i tipi',
     'picker_empty' => 'Nessun template trovato',
     'picker_refine' => 'Mostrati i primi :shown di :count: scrivi qualche parola in più.',
     'picker_preview' => '{0} Il template non ha interfacce|{1} Verrà creata :count interfaccia|[2,*] Verranno create :count interfacce',
