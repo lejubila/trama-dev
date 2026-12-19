@@ -26,6 +26,10 @@ return [
     // A tenant export (.zip) or a directory of them, relative to base_path().
     'archive' => env('DEMO_ARCHIVE', 'database/demo'),
 
+    // Packages of global device templates installed at every reset, relative to
+    // base_path(). Empty: none.
+    'templates' => env('DEMO_TEMPLATES', 'database/equipment-templates'),
+
     'reset_time' => env('DEMO_RESET_TIME', '03:00'),
     'timezone' => env('DEMO_TIMEZONE', 'Europe/Rome'),
 ];

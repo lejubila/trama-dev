@@ -83,7 +83,7 @@ it('survives an export / import round trip', function (): void {
 
 it('ships a demo archive that the reset can load', function (): void {
     Storage::fake('public');
-    config(['demo.enabled' => true, 'demo.archive' => 'database/demo']);
+    config(['demo.enabled' => true, 'demo.archive' => 'database/demo', 'demo.templates' => '']);
 
     $this->artisan('demo:reset', ['--no-maintenance' => true])->assertSuccessful();
 
@@ -97,7 +97,7 @@ it('ships a demo archive that the reset can load', function (): void {
 
 it('falls back to the seeder when no archive is shipped', function (): void {
     Storage::fake('public');
-    config(['demo.enabled' => true, 'demo.archive' => 'database/does-not-exist']);
+    config(['demo.enabled' => true, 'demo.archive' => 'database/does-not-exist', 'demo.templates' => '']);
 
     $this->artisan('demo:reset', ['--no-maintenance' => true])->assertSuccessful();
 

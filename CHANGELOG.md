@@ -25,7 +25,9 @@ descritte in `docs/PHASE_*.md`.
   da installare con `php artisan templates:catalog` (`--list`, `--remove`, o
   solo alcuni pacchetti). Il campo *Da template* è ora un unico campo di
   ricerca per produttore, modello o tipo, con i risultati e il
-  filtro per tipo sotto. Dati in gran parte dalla libreria NetBox devicetype-library (CC0).
+  filtro per tipo sotto. Dati in gran parte dalla libreria NetBox
+  devicetype-library (CC0). In modalità demo il catalogo viene reinstallato a
+  ogni ripristino.
 - L'archivio di un cliente include i suoi template e il collegamento dei
   dispositivi al template da cui sono nati.
 - API: `GET /api/v1/equipment-templates` e `template_id` in

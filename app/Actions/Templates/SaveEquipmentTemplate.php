@@ -11,6 +11,7 @@ use App\Enums\InterfaceType;
 use App\Enums\InterfaceVlanMode;
 use App\Models\EquipmentTemplate;
 use App\Models\EquipmentTemplateInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -61,10 +62,10 @@ class SaveEquipmentTemplate
                 $template->update($attributes);
                 $isNew = false;
             }
-            $before = $this->signature($template);
+            $before = $isNew ? '' : $this->signature($template);
 
             $type = $template->type;
-            $existing = $template->interfaces()->get()->keyBy('id');
+            $existing = $isNew ? new Collection : $template->interfaces()->get()->keyBy('id');
             /** @var array<string, EquipmentTemplateInterface> $byKey */
             $byKey = [];
 
@@ -89,19 +90,29 @@ class SaveEquipmentTemplate
                 }
             }
 
+            $data = [];
             foreach ($rows as $position => $row) {
-                $data = $this->normalize($row, $type) + [
+                $data[$position] = $this->normalize($row, $type) + [
                     'equipment_template_id' => $template->getKey(),
                     'index' => $position + 1,
                     'backed_by_template_interface_id' => null,
                 ];
+            }
+
+            $created = $isNew ? $this->insertTogether($template, $data) : null;
+            foreach ($rows as $position => $row) {
+                if ($created !== null) {
+                    $byKey[$row['key']] = $created[$data[$position]['name']];
+
+                    continue;
+                }
 
                 $id = $row['id'] ?? null;
                 $if = $id !== null ? $existing->get($id) : null;
                 if ($if !== null) {
-                    $if->fill($data)->save();
+                    $if->fill($data[$position])->save();
                 } else {
-                    $if = EquipmentTemplateInterface::create($data);
+                    $if = EquipmentTemplateInterface::create($data[$position]);
                 }
                 $byKey[$row['key']] = $if;
             }
@@ -127,6 +138,29 @@ class SaveEquipmentTemplate
 
             return $template->refresh();
         });
+    }
+
+    /**
+     * Inserts the interfaces of a new template with one query. Only possible
+     * when nothing is audited (console imports: the bundled catalogue has
+     * 50,000 of them), since a bulk insert fires no model events.
+     *
+     * @param  array<int, array<string, mixed>>  $data
+     * @return Collection<string, EquipmentTemplateInterface>|null by name; null if it must be done one by one
+     */
+    private function insertTogether(EquipmentTemplate $template, array $data): ?Collection
+    {
+        if (EquipmentTemplateInterface::isAuditingEnabled() && ! EquipmentTemplateInterface::isAuditingDisabled()) {
+            return null;
+        }
+
+        $now = now();
+        EquipmentTemplateInterface::query()->insert(array_map(
+            fn (array $row): array => (new EquipmentTemplateInterface)->fill($row)->getAttributes() + ['created_at' => $now, 'updated_at' => $now],
+            $data,
+        ));
+
+        return $template->interfaces()->get()->keyBy('name');
     }
 
     /**

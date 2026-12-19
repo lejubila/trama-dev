@@ -8,6 +8,8 @@ use App\Livewire\Sites\Index as SitesIndex;
 use App\Livewire\Tenants\Manage as TenantsManage;
 use App\Livewire\Users\Index as UsersIndex;
 use App\Models\DeviceIcon;
+use App\Models\Equipment;
+use App\Models\EquipmentTemplate;
 use App\Models\Site;
 use App\Models\Tenant;
 use App\Models\User;
@@ -19,6 +21,7 @@ use App\Support\Tenancy\CurrentTenant;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -185,7 +188,16 @@ it('wipes everything and restores the demo archives', function (): void {
     $curated = Tenant::factory()->create(['name' => 'Demo Corp', 'slug' => 'demo-corp']);
     TenantContext::setId($curated->getKey());
     Site::factory()->count(2)->create();
+    // …with a device linked to a global template of the bundled catalogue…
+    mkdir($dir.'/templates');
+    copy(database_path('equipment-templates/cablaggio.trama-templates.zip'), $dir.'/templates/cablaggio.trama-templates.zip');
+    $this->artisan('templates:catalog', ['--path' => $dir.'/templates'])->assertSuccessful();
+    $panel = EquipmentTemplate::query()->where('name', '24-port Copper Patch Panel')->firstOrFail();
+    Equipment::factory()->create(['name' => 'PP-DEMO', 'template_id' => $panel->getKey()]);
     copy(app(TenantArchiveExporter::class)->export($curated), $dir.'/demo.zip');
+    $panel->update(['description' => 'Changed by a visitor']);
+    EquipmentTemplate::factory()->create(['tenant_id' => null, 'name' => 'Visitor template']);
+    Storage::disk('public')->put('templates/icons/visitor.svg', 'X');
 
     // …then pollute the installation the way visitors would.
     $junk = Tenant::factory()->create(['name' => 'Visitor junk']);
@@ -194,9 +206,16 @@ it('wipes everything and restores the demo archives', function (): void {
     User::factory()->create(['email' => 'intruder@example.com']);
     Storage::disk('public')->put("rack-photos/{$junk->getKey()}/1/x.jpg", 'X');
     TenantContext::clear();
-    config(['demo.archive' => $dir]);
+    config(['demo.archive' => $dir, 'demo.templates' => $dir.'/templates']);
 
     $this->artisan('demo:reset', ['--no-maintenance' => true])->assertSuccessful();
+
+    $restored = EquipmentTemplate::query()->where('uuid', $panel->uuid)->firstOrFail();
+    expect($restored->description)->not->toBe('Changed by a visitor')
+        ->and($restored->interfaces()->count())->toBe(24)
+        ->and(EquipmentTemplate::query()->where('name', 'Visitor template')->exists())->toBeFalse()
+        ->and(Equipment::query()->withoutGlobalScopes()->where('name', 'PP-DEMO')->value('template_id'))->toBe($restored->getKey())
+        ->and(Storage::disk('public')->exists('templates/icons/visitor.svg'))->toBeFalse();
 
     expect(Tenant::query()->pluck('name')->all())->toBe(['Demo Corp'])
         ->and(Site::query()->withoutGlobalScopes()->count())->toBe(2)
@@ -206,6 +225,16 @@ it('wipes everything and restores the demo archives', function (): void {
         ->and(DeviceIcon::query()->whereNull('tenant_id')->count())->toBe(count((new DefaultIcons)->bundled()))
         ->and(Cache::get(Demo::LAST_RESET_KEY))->toBeInt();
 
-    array_map('unlink', glob($dir.'/*'));
-    rmdir($dir);
+    File::deleteDirectory($dir);
+});
+
+it('restores the demo even when the template catalogue is missing', function (): void {
+    Storage::fake('public');
+    config(['demo.archive' => '/nonexistent', 'demo.templates' => '/nonexistent']);
+
+    $this->artisan('demo:reset', ['--no-maintenance' => true])
+        ->expectsOutputToContain('Device templates not installed')
+        ->assertSuccessful();
+
+    expect(Tenant::query()->count())->toBe(1);
 });

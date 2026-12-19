@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Templates\SaveEquipmentTemplate;
 use App\Enums\EquipmentType;
 use App\Livewire\Equipment\Index as EquipmentIndex;
 use App\Models\EquipmentTemplate;
@@ -104,4 +105,24 @@ it('searches the template picker when there are many templates', function (): vo
 it('offers a connector already in use even if it is not a common one', function (): void {
     expect(InterfaceConnectors::options(['rj45', 'cee 2p+t', null, '']))
         ->toBe([...InterfaceConnectors::COMMON, 'cee 2p+t']);
+});
+
+it('creates the same template with and without auditing', function (): void {
+    $rows = [
+        ['id' => null, 'key' => 'a', 'name' => 'lan', 'type' => 'ethernet', 'media' => 'copper', 'connector' => 'rj45', 'speed_mbps' => 1000, 'poe' => 'pse', 'vlan_mode' => 'trunk', 'vlan_default' => 1, 'vlans_allowed' => [1, 10], 'description' => 'x'],
+        ['id' => null, 'key' => 'b', 'name' => 'lan.10', 'type' => 'virtual', 'backed_by_key' => 'a'],
+    ];
+    $content = function (bool $audited) use ($rows): array {
+        config(['audit.console' => $audited]);
+        $template = app(SaveEquipmentTemplate::class)->execute(null, ['name' => 'T'.(int) $audited, 'type' => EquipmentType::Firewall, 'position_u_height' => 1, 'mounted' => true], $rows);
+
+        return $template->interfaces()->with('backedBy')->orderBy('index')->get()
+            ->map(fn ($if): array => [...$if->only(['name', 'index', 'type', 'media', 'connector', 'speed_mbps', 'poe', 'vlan_mode', 'vlan_default', 'vlans_allowed', 'description']), 'carrier' => $if->backedBy?->name, 'dated' => $if->created_at !== null])
+            ->all();
+    };
+
+    $bulk = $content(false);
+    expect($bulk)->toEqual($content(true))
+        ->and($bulk[0]['vlans_allowed'])->toBe([1, 10])
+        ->and($bulk[1]['carrier'])->toBe('lan');
 });

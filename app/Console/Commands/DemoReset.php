@@ -37,7 +37,7 @@ class DemoReset extends Command
     private const KEEP_TABLES = ['migrations'];
 
     /** Directories on the public disk holding user-uploaded/generated files. */
-    private const FILE_DIRS = ['icons', 'floor-plans', 'rack-photos', 'documents', 'topology-snapshots', 'imported'];
+    private const FILE_DIRS = ['icons', 'floor-plans', 'rack-photos', 'documents', 'topology-snapshots', 'templates', 'imported'];
 
     public function handle(TenantArchiveReader $reader, TenantArchiveImporter $importer): int
     {
@@ -59,6 +59,8 @@ class DemoReset extends Command
             $demoUser = $this->createDemoUser();
             // Global icons are not part of tenant archives: restore the bundled set.
             (new DefaultIcons)->install();
+            // Before the customers: their devices are linked to global templates by uuid.
+            $this->installTemplates();
             $imported = $this->restoreData($reader, $importer, $demoUser);
             Demo::markReset();
 
@@ -121,6 +123,31 @@ class DemoReset extends Command
      * directory of them). Without archives the demo customer is seeded
      * instead (without snapshots and documents, which need a browser).
      */
+    /**
+     * The bundled catalogue of global templates. The demo works without it,
+     * so a problem here must not stop the customers from being restored.
+     */
+    private function installTemplates(): void
+    {
+        $path = (string) config('demo.templates');
+        if ($path === '') {
+            return;
+        }
+
+        try {
+            $failed = $this->callSilently('templates:catalog', [
+                '--path' => str_starts_with($path, '/') ? $path : base_path($path),
+            ]) !== self::SUCCESS;
+        } catch (Throwable $e) {
+            report($e);
+            $failed = true;
+        }
+
+        if ($failed) {
+            $this->warn("Device templates not installed from {$path}.");
+        }
+    }
+
     private function restoreData(TenantArchiveReader $reader, TenantArchiveImporter $importer, User $demoUser): int
     {
         $archives = $this->archivePaths();
