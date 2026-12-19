@@ -55,6 +55,8 @@
          compaiono solo quando si attiva il toggle (in alto a sinistra sulla mappa). --}}
     <div
         x-show="!fs || filters"
+        {{-- Full screen on phones: the map and its controls must stay visible below. --}}
+        :class="fs && 'max-md:max-h-[50vh] max-md:overflow-y-auto shrink-0'"
         class="flex flex-col gap-3 p-3 bg-white shadow ring-1 ring-black ring-opacity-5 rounded-md mb-3"
     >
         {{-- Riga 1: filtri --}}
@@ -279,7 +281,7 @@
                 x-show="fs"
                 @click="$dispatch('topology-toggle-filters')"
                 :class="filters ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white text-gray-700 border-gray-200'"
-                class="pointer-events-auto rounded border shadow px-3 py-1.5 text-xs inline-flex items-center gap-1"
+                class="pointer-events-auto rounded border shadow px-3 py-1.5 text-xs hidden md:inline-flex items-center gap-1"
                 style="display: none;"
             >
                 <span>{{ __('topology.filters_and_grouping') }}</span>
@@ -299,6 +301,22 @@
                         title="{{ __('topology.link_title') }}"
                     >{{ __('topology.link') }}</button>
                 @endif
+
+                {{-- Phones: the filters button above, as an icon. --}}
+                <button
+                    type="button"
+                    data-filters-icon
+                    x-show="fs"
+                    @click="$dispatch('topology-toggle-filters')"
+                    :aria-expanded="filters"
+                    :class="filters ? 'bg-indigo-50 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600'"
+                    class="rounded border shadow-sm px-2 py-1 inline-flex items-center md:hidden"
+                    style="display: none;"
+                    title="{{ __('topology.filters_and_grouping') }}"
+                    aria-label="{{ __('topology.filters_and_grouping') }}"
+                >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z" /></svg>
+                </button>
 
                 <button
                     type="button"
