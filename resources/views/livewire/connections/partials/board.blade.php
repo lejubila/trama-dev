@@ -14,7 +14,7 @@
         @foreach ($sides as $side => $content)
             <div wire:key="side-{{ $side }}" class="min-w-0 space-y-3">
                 @foreach ($content['panels'] as $panel)
-                    <x-port-panel :panel="$panel" :busy="$busy" wire:key="panel-{{ $side }}-{{ $panel['id'] }}" />
+                    <x-port-panel :panel="$panel" :busy="$busy" :beside="$side === 'b'" wire:key="panel-{{ $side }}-{{ $panel['id'] }}" />
                 @endforeach
                 @if ($content['panels'] === [])
                     <p class="rounded-md border border-dashed border-gray-300 p-4 text-sm text-gray-500 dark:border-slate-600 dark:text-slate-400">{{ __($side === 'b' ? 'connections.bench_empty_b' : 'connections.bench_empty') }}</p>

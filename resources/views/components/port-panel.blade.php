@@ -1,8 +1,13 @@
 {{-- One device with its ports, for the patching bench.
-     $panel: BenchData panel. $busy: port id => ['color', 'to' => other end]. --}}
-@props(['panel', 'busy' => []])
+     $panel: BenchData panel. $busy: port id => ['color', 'to' => other end].
+     $beside: belongs to the second group, told apart by a light tint. --}}
+@props(['panel', 'busy' => [], 'beside' => false])
 
-<section data-device="{{ $panel['id'] }}" {{ $attributes->class('scroll-mt-4 rounded-md border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800') }}>
+<section data-device="{{ $panel['id'] }}" {{ $attributes->class([
+    'scroll-mt-4 rounded-md border p-3',
+    'border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800' => ! $beside,
+    'border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950' => $beside,
+]) }}>
     <button type="button" @click="pickDevice({{ $panel['id'] }})" :aria-pressed="device === {{ $panel['id'] }}" title="{{ __('connections.bench_device_cables') }}"
             :class="device === {{ $panel['id'] }} && 'text-indigo-700 dark:text-indigo-300'"
             class="mb-2 block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline dark:text-slate-100">
