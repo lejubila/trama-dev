@@ -7,7 +7,7 @@
                 ? ' — ' . number_format((float) $room->width_m, 2) . 'm × ' . number_format((float) $room->depth_m, 2) . 'm'
                 : '')"
     >
-        <a href="{{ route('connections.bench', ['a' => 'room-'.$room->id]) }}" wire:navigate class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('connections.bench_title') }}</a>
+        <x-bench-link :params="['a' => 'room-'.$room->id]" />
         @can('update', $room)
             <a href="{{ route('rooms.plan.edit', $room) }}"
                class="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 text-white text-sm font-medium px-3 py-1.5 hover:bg-indigo-500"

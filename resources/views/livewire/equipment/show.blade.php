@@ -263,7 +263,7 @@
             <h3 class="text-base font-semibold">{{ __('equipment.connections_heading', ['count' => $connections->count()]) }}</h3>
             <div class="flex flex-wrap items-center justify-end gap-3">
             @unless ($equipment->isVirtualMachine())
-                <a href="{{ route('connections.bench', ['equipment' => $equipment->id]) }}" wire:navigate class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('connections.bench_title') }}</a>
+                <x-bench-link :params="['equipment' => $equipment->id]" />
             @endunless
             @can('create', App\Models\Connection::class)
                 <a href="{{ route('connections.create', ['from_equipment' => $equipment->id]) }}" wire:navigate class="inline-flex items-center gap-x-1.5 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700">

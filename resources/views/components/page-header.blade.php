@@ -8,6 +8,6 @@
         @endif
     </div>
     @if (trim($slot) !== '')
-        <div class="flex items-center gap-x-2">{{ $slot }}</div>
+        <div class="flex flex-wrap items-center gap-2">{{ $slot }}</div>
     @endif
 </div>
