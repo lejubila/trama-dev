@@ -21,6 +21,10 @@ descritte in `docs/PHASE_*.md`.
   selezione o un'intera scheda). L'import valida tutto il pacchetto, mostra
   un'anteprima (nuovo / aggiornamento / identico / conflitto) con l'azione
   per ciascun template e scrive in un'unica transazione.
+- Catalogo di oltre 4.000 template pronti per tutti i tipi di dispositivo,
+  da installare con `php artisan templates:catalog` (`--list`, `--remove`, o
+  solo alcuni pacchetti). Il campo *Da template* ha ora ricerca e filtro per
+  tipo. Dati in gran parte dalla libreria NetBox devicetype-library (CC0).
 - L'archivio di un cliente include i suoi template e il collegamento dei
   dispositivi al template da cui sono nati.
 - API: `GET /api/v1/equipment-templates` e `template_id` in

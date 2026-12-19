@@ -590,7 +590,7 @@ class Index extends Component
             'hypervisorVendors' => HypervisorVendor::cases(),
             'templateOptions' => $this->showForm && $this->editingId === null && $this->duplicatingFromId === null
                 ? $this->templateOptions()
-                : ['tenant' => collect(), 'global' => collect()],
+                : ['tenant' => collect(), 'global' => collect(), 'matches' => 0, 'searchable' => false],
             'templatePreview' => $this->showForm && $this->editingId === null ? $this->templatePreview() : null,
             'duplicatingInterfaceCount' => $this->showForm && $this->duplicatingFromId !== null
                 ? NetworkInterface::query()->where('equipment_id', $this->duplicatingFromId)->count()

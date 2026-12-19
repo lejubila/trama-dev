@@ -120,6 +120,27 @@ class EquipmentTemplate extends Model implements AuditableContract
         });
     }
 
+    /**
+     * Every word must appear in the name, the vendor or the model, in any
+     * order: "fortinet 60f" finds "Fortinet FortiGate 60F".
+     *
+     * @param  Builder<EquipmentTemplate>  $query
+     * @return Builder<EquipmentTemplate>
+     */
+    public function scopeSearch(Builder $query, string $text): Builder
+    {
+        foreach (preg_split('/\s+/', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            $needle = '%'.addcslashes($word, '%_\\').'%';
+            $query->where(function (Builder $q) use ($needle): void {
+                $q->where('name', 'ilike', $needle)
+                    ->orWhere('vendor', 'ilike', $needle)
+                    ->orWhere('model', 'ilike', $needle);
+            });
+        }
+
+        return $query;
+    }
+
     public function isGlobal(): bool
     {
         return $this->tenant_id === null;

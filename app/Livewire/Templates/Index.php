@@ -140,12 +140,7 @@ class Index extends Component
                 fn ($q) => $q->where('tenant_id', $tenantId ?? 0),
                 fn ($q) => $q->whereNull('tenant_id'),
             )
-            ->when($this->search !== '', fn ($q) => $q->where(function ($qq): void {
-                $term = '%'.addcslashes($this->search, '%_\\').'%';
-                $qq->where('name', 'ilike', $term)
-                    ->orWhere('vendor', 'ilike', $term)
-                    ->orWhere('model', 'ilike', $term);
-            }))
+            ->search($this->search)
             ->when($this->typeFilter !== '', fn ($q) => $q->where('type', $this->typeFilter))
             ->orderBy('name')
             ->paginate(20);

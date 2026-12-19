@@ -18,6 +18,11 @@ trait UsesEquipmentTemplate
 {
     public ?int $templateId = null;
 
+    /** Search and type filter of the picker: with the bundled catalogue there are thousands of templates. */
+    public string $templateSearch = '';
+
+    public string $templateType = '';
+
     /**
      * Pre-fills type, vendor, model and rack height from the template. The
      * device name stays the user's: it identifies the unit, not the model.
@@ -57,24 +62,42 @@ trait UsesEquipmentTemplate
     }
 
     /**
-     * Tenant templates first, then the globals, for the select.
+     * Tenant templates first, then the globals, for the select: the first
+     * matches of the search, plus the chosen template even if it isn't one.
      *
-     * @return array{tenant: Collection<int, EquipmentTemplate>, global: Collection<int, EquipmentTemplate>}
+     * @return array{tenant: Collection<int, EquipmentTemplate>, global: Collection<int, EquipmentTemplate>, matches: int, searchable: bool}
      */
     protected function templateOptions(): array
     {
         if (! auth()->user()?->can('viewAny', EquipmentTemplate::class)) {
-            return ['tenant' => collect(), 'global' => collect()];
+            return ['tenant' => collect(), 'global' => collect(), 'matches' => 0, 'searchable' => false];
         }
 
-        $all = EquipmentTemplate::query()
-            ->visibleTo(TenantContext::id())
+        $limit = 50;
+        $query = EquipmentTemplate::query()->visibleTo(TenantContext::id());
+        $searchable = (clone $query)->count() > $limit;
+        if ($searchable) {
+            $query->search($this->templateSearch)
+                ->when($this->templateType !== '', fn ($q) => $q->where('type', $this->templateType));
+        }
+
+        $matches = (clone $query)->count();
+        $all = $query
+            ->orderByRaw('tenant_id IS NULL')
             ->orderBy('name')
+            ->limit($limit)
             ->get(['id', 'tenant_id', 'name', 'type', 'vendor', 'model']);
+
+        $chosen = $this->selectedTemplate();
+        if ($chosen !== null && ! $all->contains('id', $chosen->getKey())) {
+            $all->push($chosen);
+        }
 
         return [
             'tenant' => $all->whereNotNull('tenant_id')->values(),
             'global' => $all->whereNull('tenant_id')->values(),
+            'matches' => $matches,
+            'searchable' => $searchable,
         ];
     }
 

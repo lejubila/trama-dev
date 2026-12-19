@@ -43,12 +43,7 @@ class EquipmentTemplateController extends Controller
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')))
             ->when($request->input('scope') === 'global', fn ($q) => $q->whereNull('tenant_id'))
             ->when($request->input('scope') === 'tenant', fn ($q) => $q->whereNotNull('tenant_id'))
-            ->when($request->filled('q'), fn ($q) => $q->where(function ($qq) use ($request): void {
-                $needle = '%'.$request->string('q').'%';
-                $qq->where('name', 'ilike', $needle)
-                    ->orWhere('vendor', 'ilike', $needle)
-                    ->orWhere('model', 'ilike', $needle);
-            }))
+            ->search((string) $request->string('q'))
             ->orderBy('name');
 
         return EquipmentTemplateResource::collection($query->paginate(min($request->integer('per_page', 50), 200)));

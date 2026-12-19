@@ -16,6 +16,7 @@ use App\Models\Tenant;
 use App\Services\Templates\TemplateIconStore;
 use App\Services\Templates\TemplateNaming;
 use App\Support\BulkNames;
+use App\Support\InterfaceConnectors;
 use App\Support\VlanList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
@@ -371,7 +372,7 @@ class Edit extends Component
             'medias' => InterfaceMedia::cases(),
             'poes' => InterfacePoe::cases(),
             'vlanModes' => InterfaceVlanMode::cases(),
-            'connectors' => ['rj45', 'sc', 'lc', 'st', 'mpo', 'sfp', 'sfp+', 'qsfp'],
+            'connectors' => InterfaceConnectors::options(array_column($this->rows, 'connector')),
             'passthrough' => $this->isPassthrough(),
             'tenant' => $this->scope === Index::SCOPE_TENANT && $tenantId !== null ? Tenant::query()->find($tenantId) : null,
             'bulkPreview' => trim($this->bulkPattern) !== ''

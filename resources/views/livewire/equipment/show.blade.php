@@ -429,7 +429,7 @@
                             <label class="block text-sm font-medium text-gray-700">{{ __('equipment.col_connector') }}</label>
                             <select wire:model="ifConnector" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
                                 <option value="">—</option>
-                                @foreach (['rj45', 'sc', 'lc', 'st', 'mpo', 'sfp', 'sfp+', 'qsfp'] as $c)
+                                @foreach (\App\Support\InterfaceConnectors::options([$ifConnector]) as $c)
                                     <option value="{{ $c }}">{{ $c }}</option>
                                 @endforeach
                             </select>

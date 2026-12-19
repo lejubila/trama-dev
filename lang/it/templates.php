@@ -70,6 +70,10 @@ return [
 
     'picker_label' => 'Da template',
     'picker_none' => '— Nessuno: compilo a mano —',
+    'picker_search' => 'Cerca per produttore o modello…',
+    'picker_all_types' => 'Tutti i tipi',
+    'picker_matches' => '{0} Nessun template trovato|{1} :count template trovato|[2,*] :count template trovati',
+    'picker_refine' => 'sono mostrati i primi 50, affina la ricerca',
     'picker_preview' => '{0} Il template non ha interfacce|{1} Verrà creata :count interfaccia|[2,*] Verranno create :count interfacce',
     'picker_more' => 'e altre :count',
     'err_template_unavailable' => 'Il template scelto non è più disponibile.',

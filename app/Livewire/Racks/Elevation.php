@@ -205,7 +205,7 @@ class Elevation extends Component
             'statuses' => EquipmentStatus::cases(),
             'allTags' => $this->showForm ? Tag::query()->orderBy('name')->get() : collect(),
             'canEdit' => auth()->user()?->can('create', Equipment::class) ?? false,
-            'templateOptions' => $this->showForm ? $this->templateOptions() : ['tenant' => collect(), 'global' => collect()],
+            'templateOptions' => $this->showForm ? $this->templateOptions() : ['tenant' => collect(), 'global' => collect(), 'matches' => 0, 'searchable' => false],
             'templatePreview' => $this->showForm ? $this->templatePreview() : null,
         ]);
     }
