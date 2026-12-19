@@ -6,13 +6,15 @@ Ports are given as a compact string of comma separated tokens:
 *N makes N numbered ports. SPEC: 100m 1g 2g5 5g 10g (RJ45), sfp sfp+ (slots),
 sc lc (fixed fiber, 1G), sc100 (100M), wifi, bt, fxs fxo (RJ11), key (keystone
 copper), keylc (keystone fiber LC), nic (virtual NIC), kvm (RJ45 KVM port),
-ser (RJ45 serial).
+ser (RJ45 serial), db9 (DB9 serial), con (serial, connector unknown).
 
-Rows: (type, vendor, [models], ports, {u: rack units, mounted: bool, desc}).
+Rows: (type, vendor, [models], ports, {u: rack units, mounted: bool, desc,
+source: where the data comes from, when it was checked}).
 """
 
 WIFI = 'Wi-Fi:wifi'
 PC = 'LAN:1g'
+NETHSHOP = 'Porte da nethshop.nethesis.it (dicembre 2026), numerate come sul pannello. Il produttore può cambiare le specifiche senza preavviso.'
 PCW = 'LAN:1g,' + WIFI
 
 ROWS = [
@@ -210,6 +212,12 @@ ROWS = [
     ('firewall', 'Generico', ['Appliance OPNsense/pfSense – 4 LAN 2.5G'], 'LAN *4:2g5', {}),
     ('firewall', 'Generico', ['Appliance OPNsense/pfSense – 6 LAN 2.5G'], 'LAN *6:2g5', {}),
     ('firewall', 'Generico', ['Appliance OPNsense/pfSense 1U – 6 LAN + 2 SFP+'], 'LAN *6:1g,SFP+ *2:sfp+', {'u': 1, 'mounted': True}),
+    ('firewall', 'Nethesis', ['SecurityBox Z1+'], 'Port *4:2g5,Console:db9', {'u': 2, 'source': NETHSHOP, 'desc': 'Desktop; in rack con il vassoio opzionale, che occupa 2U.'}),
+    ('firewall', 'Nethesis', ['SecurityBox Z3+'], 'Port *6:2g5,Console:ser', {'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox Z7'], ','.join(f'Port {i}:2g5' for i in range(6)) + ',Console:ser', {'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox Z7 SFP+'], 'Port 0:sfp+,Port 1:sfp+,' + ','.join(f'Port {i}:2g5' for i in range(2, 8)) + ',Console:ser', {'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox Z11'], ','.join(f'Port {i}:sfp+' for i in range(4)) + ',' + ','.join(f'Port {i}:2g5' for i in range(4, 12)) + ',Console:ser', {'mounted': True, 'source': NETHSHOP}),
+    ('firewall', 'Nethesis', ['SecurityBox S30-3P'], 'Port *3:1g,Console:con', {'desc': 'NethSecurity 7; staffe rack opzionali.', 'source': 'Porte da nethshop.nethesis.it (dicembre 2026); la numerazione non è visibile nelle foto: controllala sul dispositivo.'}),
     ('firewall', 'Nethesis', ['NethSecurity 8 – 4 porte'], 'eth0:1g,eth1:1g,eth2:1g,eth3:1g', {}),
     ('firewall', 'Nethesis', ['NethSecurity 8 – 6 porte'], 'eth0:1g,eth1:1g,eth2:1g,eth3:1g,eth4:1g,eth5:1g', {'u': 1, 'mounted': True}),
     ('router', 'Generico', ['Router / modem operatore – 4 LAN + Wi-Fi'], 'WAN:1g,LAN *4:1g,' + WIFI, {}),

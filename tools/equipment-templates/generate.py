@@ -22,7 +22,8 @@ FORMAT_DATE = '2026-12-19T00:00:00+01:00'
 MAX_PER_PACKAGE = 450  # the importer accepts 500
 PACKAGES = {
     'rete-switch': ['switch'],
-    'rete-router-firewall': ['router', 'firewall'],
+    'rete-router': ['router'],
+    'rete-firewall': ['firewall'],
     'rete-wifi': ['access_point', 'controller'],
     'server-storage': ['server', 'nas', 'hypervisor', 'virtual_machine'],
     'alimentazione-kvm': ['ups', 'pdu', 'kvm'],
@@ -167,6 +168,9 @@ def parse_ports(spec):
                     'keylc': lambda: port(n, 'keystone', 'fiber', 'lc'),
                     'nic': lambda: port(n, 'virtual', 'virtual'),
                     'kvm': lambda: port(n, 'console', 'copper', 'rj45'),
+                    'ser': lambda: port(n, 'console', 'copper', 'rj45'),
+                    'db9': lambda: port(n, 'console', 'copper', 'db9'),
+                    'con': lambda: port(n, 'console', 'copper'),
                     'schuko': lambda: port(n, 'power', 'copper', 'schuko', None, None, 'Uscita'),
                     'c13': lambda: port(n, 'power', 'copper', 'c13', None, None, 'Uscita'),
                 }[what]())
@@ -268,7 +272,7 @@ def main():
     for kind, vendor, models, spec, opt in manual.ROWS:
         for model in models:
             mounted = opt.get('mounted', False)
-            description = GENERIC if vendor == 'Generico' else BY_HAND
+            description = opt.get('source') or (GENERIC if vendor == 'Generico' else BY_HAND)
             if opt.get('desc'):
                 description = opt['desc'] + ' ' + description
             add(template(kind, vendor, model, parse_ports(spec), opt.get('u', 1), mounted, description))
