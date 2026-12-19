@@ -16,6 +16,7 @@ use App\Models\Tenant;
 use App\Models\TopologySnapshot;
 use App\Services\SnapshotNovelties;
 use App\Services\TopologyService;
+use App\Support\PortLabels;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -202,9 +203,9 @@ class Graph extends Component
 
         return NetworkInterface::query()
             ->where('equipment_id', $eq->getKey())
-            ->orderBy('index')
-            ->orderBy('name')
-            ->get(['id', 'name', 'ip_address', 'mac_address', 'vlan_mode', 'vlan_default', 'vlans_allowed', 'description'])
+            ->get(['id', 'name', 'index', 'ip_address', 'mac_address', 'vlan_mode', 'vlan_default', 'vlans_allowed', 'description'])
+            ->sort(PortLabels::comparePorts(...))
+            ->values()
             ->map(fn (NetworkInterface $i) => [
                 'id' => $i->id,
                 'name' => $i->name,

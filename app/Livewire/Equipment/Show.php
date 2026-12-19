@@ -22,6 +22,7 @@ use App\Models\EquipmentTemplate;
 use App\Models\NetworkInterface;
 use App\Services\Templates\TemplateNaming;
 use App\Support\BulkNames;
+use App\Support\PortLabels;
 use App\Support\VlanList;
 use App\Validation\TenantExists;
 use App\Validation\VnicBacking;
@@ -635,9 +636,9 @@ class Show extends Component
             ->where(function ($q): void {
                 $q->whereNull('side')->orWhere('side', InterfaceSide::Front->value);
             })
-            ->orderBy('index')
-            ->orderBy('name')
-            ->get();
+            ->get()
+            ->sort(PortLabels::comparePorts(...))
+            ->values();
 
         // Map each iface id (front + rear + everything else) to its active
         // connection so the per-row "Connessione" column avoids the N+1 hit
