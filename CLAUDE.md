@@ -247,6 +247,10 @@ Usiamo **stancl/tenancy v3 in modalità single-database con foreign keys**:
 - Creazione di dispositivi da template (copia, nessun collegamento successivo)
 - Export/import come pacchetto zip, singolo o multiplo
 
+**FASE 10 — Cablaggio visuale** (vedi `docs/PHASE_10_PATCHING.md`)
+- Banco di cablaggio: porte disegnate, collegamento per trascinamento o tocco, anche in serie
+- Modalità "Collega" nella topologia
+
 ## Regole di lavoro per Claude Code
 
 1. **Procedi una fase alla volta**: completa la fase X e fermati per chiedere conferma prima di passare alla X+1.
