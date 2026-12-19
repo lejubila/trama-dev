@@ -8,6 +8,7 @@ use App\Enums\EquipmentType;
 use App\Enums\InterfaceType;
 use App\Livewire\Concerns\NotifiesGuide;
 use App\Livewire\Connections\Concerns\EditsCable;
+use App\Livewire\Connections\Concerns\ReturnsToOrigin;
 use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
@@ -25,7 +26,7 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class Wizard extends Component
 {
-    use EditsCable, NotifiesGuide;
+    use EditsCable, NotifiesGuide, ReturnsToOrigin;
 
     public int $step = 1;
 

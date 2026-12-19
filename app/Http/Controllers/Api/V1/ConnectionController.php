@@ -60,13 +60,18 @@ class ConnectionController extends Controller
         return new ConnectionResource($connection);
     }
 
-    public function update(ConnectionRequest $request, Connection $connection): ConnectionResource
+    public function update(ConnectionRequest $request, Connection $connection, ConnectionService $service): ConnectionResource
     {
         // Update only the metadata fields; endpoint changes go through DELETE+POST.
         $data = collect($request->validated())
             ->only(['cable_type', 'cable_length_m', 'cable_label', 'color', 'status', 'notes', 'established_at'])
             ->all();
-        $connection->update($data);
+
+        try {
+            $service->update($connection, $data);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['status' => $e->getMessage()]);
+        }
 
         return new ConnectionResource($connection);
     }

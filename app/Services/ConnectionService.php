@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\ConnectionStatus;
 use App\Models\Connection;
 use App\Models\NetworkInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -35,13 +36,7 @@ class ConnectionService
         }
 
         return DB::transaction(function () use ($a, $b, $cable): Connection {
-            // Lock both ports, always in the same order: the second of two
-            // users cabling the same port waits here, then finds it busy.
-            NetworkInterface::query()->withoutGlobalScopes()
-                ->whereKey([$a->getKey(), $b->getKey()])
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->pluck('id');
+            $this->lockPorts($a->getKey(), $b->getKey());
 
             if ($a->activeConnection() !== null || $b->activeConnection() !== null) {
                 throw new InvalidArgumentException(__('connections.err_busy'));
@@ -60,5 +55,47 @@ class ConnectionService
                 'established_at' => $cable['established_at'] ?? null,
             ]);
         });
+    }
+
+    /**
+     * Change a cable's data or status. A cable becoming active again takes
+     * its two ports back, so they must still be free.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function update(Connection $connection, array $attributes): void
+    {
+        DB::transaction(function () use ($connection, $attributes): void {
+            $connection->fill($attributes);
+
+            if ($connection->isDirty('status') && $connection->status === ConnectionStatus::Active) {
+                $ports = [$connection->from_interface_id, $connection->to_interface_id];
+                $this->lockPorts(...$ports);
+
+                $busy = Connection::query()
+                    ->whereKeyNot($connection->getKey())
+                    ->where('status', ConnectionStatus::Active->value)
+                    ->where(fn (Builder $q) => $q->whereIn('from_interface_id', $ports)->orWhereIn('to_interface_id', $ports))
+                    ->exists();
+                if ($busy) {
+                    throw new InvalidArgumentException(__('connections.err_busy'));
+                }
+            }
+
+            $connection->save();
+        });
+    }
+
+    /**
+     * Always in the same order: the second of two users cabling the same port
+     * waits here, then finds it busy.
+     */
+    private function lockPorts(int ...$ids): void
+    {
+        NetworkInterface::query()->withoutGlobalScopes()
+            ->whereKey($ids)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->pluck('id');
     }
 }

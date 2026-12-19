@@ -6,11 +6,14 @@ namespace App\Livewire\Connections;
 
 use App\Enums\ConnectionStatus;
 use App\Livewire\Connections\Concerns\EditsCable;
+use App\Livewire\Connections\Concerns\ReturnsToOrigin;
 use App\Models\Connection;
 use App\Models\Tag;
+use App\Services\ConnectionService;
 use App\Support\CableColors;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -18,7 +21,7 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class Edit extends Component
 {
-    use EditsCable;
+    use EditsCable, ReturnsToOrigin;
 
     public Connection $connection;
 
@@ -34,17 +37,11 @@ class Edit extends Component
         $this->authorize('update', $connection);
 
         $this->connection = $connection;
-        $this->cableType = $connection->cable_type;
-        $this->cableLengthM = $connection->cable_length_m !== null ? (string) $connection->cable_length_m : null;
-        $this->cableLabel = $connection->cable_label ?? '';
-        $this->color = $connection->color ?? '';
-        $this->notes = $connection->notes ?? '';
-        $this->establishedAt = $connection->established_at?->format('Y-m-d');
+        $this->fillCable($connection);
         $this->status = $connection->status?->value ?? ConnectionStatus::Active->value;
-        $this->selectedTagIds = $connection->tags()->pluck('tags.id')->all();
     }
 
-    public function save(): void
+    public function save(ConnectionService $service): void
     {
         $this->resetValidation();
 
@@ -53,7 +50,13 @@ class Edit extends Component
             'status' => ['required', Rule::enum(ConnectionStatus::class)],
         ]);
 
-        $this->connection->update([...$this->cableAttributes(), 'status' => $this->status]);
+        try {
+            $service->update($this->connection, [...$this->cableAttributes(), 'status' => $this->status]);
+        } catch (InvalidArgumentException $e) {
+            $this->addError('status', $e->getMessage());
+
+            return;
+        }
 
         $this->connection->tags()->sync($this->selectedTagIds);
 

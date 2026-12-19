@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire\Connections\Concerns;
 
+use App\Models\Connection;
 use App\Support\CableColors;
 use App\Validation\TenantExists;
 
 /**
- * Cable fields shared by the connection wizard and the edit page, plus the
- * return trip to the device the user came from.
+ * Cable fields shared by the connection wizard, the
+ * edit page and the patching bench.
  */
 trait EditsCable
 {
@@ -60,21 +61,14 @@ trait EditsCable
         ];
     }
 
-    /**
-     * Back to the originating equipment's Connessioni tab when the page was
-     * opened from a device, otherwise to the global connections list.
-     */
-    private function redirectAfterExit(): void
+    private function fillCable(Connection $connection): void
     {
-        if ($this->fromEquipmentId !== null) {
-            $this->redirectRoute('equipment.show', [
-                'equipment' => $this->fromEquipmentId,
-                'tab' => 'connections',
-            ], navigate: true);
-
-            return;
-        }
-
-        $this->redirectRoute('connections.index', navigate: true);
+        $this->cableType = $connection->cable_type;
+        $this->cableLengthM = $connection->cable_length_m !== null ? (string) $connection->cable_length_m : null;
+        $this->cableLabel = $connection->cable_label ?? '';
+        $this->color = $connection->color ?? '';
+        $this->notes = $connection->notes ?? '';
+        $this->establishedAt = $connection->established_at?->format('Y-m-d');
+        $this->selectedTagIds = $connection->tags()->pluck('tags.id')->all();
     }
 }
