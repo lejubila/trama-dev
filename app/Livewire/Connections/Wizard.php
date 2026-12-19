@@ -12,6 +12,7 @@ use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
 use App\Models\Tag;
+use App\Services\Connections\PortCompatibility;
 use App\Services\ConnectionService;
 use App\Support\CableColors;
 use App\Validation\TenantExists;
@@ -148,7 +149,7 @@ class Wizard extends Component
         $this->redirectAfterExit();
     }
 
-    public function render(): View
+    public function render(PortCompatibility $ports): View
     {
         // Le VM non possono partecipare a connessioni fisiche: i loro
         // vNIC vivono come riferimento logico verso una pNIC dell'host
@@ -199,14 +200,14 @@ class Wizard extends Component
             ? $equipment->where('id', $this->fromEquipmentId)->values()
             : $equipment;
 
-        // Step 2 dataset: apply the side/media compatibility filter unless
+        // Step 2 dataset: apply the compatibility and proximity filter unless
         // the user explicitly opted into seeing everything, or the origin is
         // not yet known. We rebuild the equipment collection with filtered
         // `interfaces` so the view markup stays identical.
         $targetsFiltered = false;
         $equipmentStep2 = $equipment;
         if (! $this->showAllTargets && $fromInterface !== null) {
-            $predicate = $this->compatibleTargetFilter($fromInterface);
+            $predicate = fn (NetworkInterface $if): bool => $ports->compatible($fromInterface, $if) && $ports->nearby($fromInterface, $if);
             $equipmentStep2 = $equipment
                 ->map(function ($eq) use ($predicate) {
                     $eq = clone $eq;
@@ -230,74 +231,5 @@ class Wizard extends Component
             'colorPresets' => CableColors::presets(),
             'allTags' => Tag::query()->orderBy('name')->get(),
         ]);
-    }
-
-    /**
-     * Returns the predicate used to filter the step-2 destination list given
-     * the origin interface. Rules:
-     *  - origin rear on a patch panel: only rear destinations of the same
-     *    media AND proximity
-     *    (same rack, or unracked same locale).
-     *  - origin rear elsewhere (wall outlet): only rear of the same media,
-     *    ignoring proximity
-     *    (passive endpoints are physically pinned to one location, dorsali
-     *    don't make sense from them).
-     *  - origin non-rear: exclude rear, require same media, apply proximity.
-     */
-    private function compatibleTargetFilter(NetworkInterface $from): \Closure
-    {
-        $fromEq = $from->equipment;
-        $fromRack = $fromEq?->rack_id;
-        $fromRoom = $fromEq?->locationRoomId();
-
-        $fromMedia = $from->media;
-
-        if ($from->isRear()) {
-            // Una dorsale collega rear dello stesso media: fibra con fibra,
-            // rame con rame.
-            $sameMedia = fn (NetworkInterface $if): bool => $fromMedia === null || $if->media === $fromMedia;
-            $applyProximity = $fromEq?->type === EquipmentType::PatchPanel;
-            if (! $applyProximity) {
-                return fn (NetworkInterface $if): bool => $if->isRear() && $sameMedia($if);
-            }
-
-            return function (NetworkInterface $if) use ($fromRack, $fromRoom, $sameMedia): bool {
-                if (! $if->isRear() || ! $sameMedia($if)) {
-                    return false;
-                }
-                $eq = $if->equipment;
-                if (! $eq) {
-                    return false;
-                }
-                $sameRack = $fromRack !== null && $eq->rack_id === $fromRack;
-                $sameRoom = $fromRoom !== null
-                    && $eq->rack_id === null
-                    && $eq->room_id === $fromRoom;
-
-                return $sameRack || $sameRoom;
-            };
-        }
-
-        return function (NetworkInterface $if) use ($fromRack, $fromRoom, $fromMedia): bool {
-            if ($if->isRear()) {
-                return false;
-            }
-            if ($fromMedia !== null && $if->media !== $fromMedia) {
-                return false;
-            }
-
-            $eq = $if->equipment;
-            if (! $eq) {
-                return false;
-            }
-
-            // Prossimità fisica: stesso rack oppure unracked nello stesso locale.
-            $sameRack = $fromRack !== null && $eq->rack_id === $fromRack;
-            $sameRoom = $fromRoom !== null
-                && $eq->rack_id === null
-                && $eq->room_id === $fromRoom;
-
-            return $sameRack || $sameRoom;
-        };
     }
 }
