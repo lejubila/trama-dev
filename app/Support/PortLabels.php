@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\NetworkInterface;
+
 /**
  * Port names short enough for a small box: "Gi1/0/24" becomes "24", unless
  * that would make two ports of the same device look alike.
@@ -35,6 +37,15 @@ final class PortLabels
         }
 
         return array_combine($names, $names);
+    }
+
+    /**
+     * Order of the ports of a device. Many devices have index 0 on every
+     * port: the name must decide.
+     */
+    public static function comparePorts(NetworkInterface $a, NetworkInterface $b): int
+    {
+        return (int) $a->index <=> (int) $b->index ?: self::compare($a->name, $b->name);
     }
 
     /**

@@ -100,6 +100,17 @@ class NetworkInterface extends Model implements AuditableContract
     }
 
     /**
+     * Ports a cable can go into.
+     *
+     * @param  Builder<NetworkInterface>  $query
+     */
+    public function scopeCableable(Builder $query): void
+    {
+        $query->where('type', '!=', InterfaceType::Virtual->value)
+            ->whereIn('media', [InterfaceMedia::Copper->value, InterfaceMedia::Fiber->value]);
+    }
+
+    /**
      * Interfaces a VPN can terminate on: any port of a firewall.
      *
      * @param  Builder<NetworkInterface>  $query

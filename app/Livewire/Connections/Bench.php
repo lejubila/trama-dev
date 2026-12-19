@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Connections;
 
+use App\Actions\Connections\ConnectInSeries;
 use App\Livewire\Connections\Concerns\EditsCable;
 use App\Livewire\Connections\Concerns\RemovesCables;
 use App\Models\Connection;
@@ -12,7 +13,9 @@ use App\Models\NetworkInterface;
 use App\Models\Tag;
 use App\Services\Connections\BenchData;
 use App\Services\Connections\PortCompatibility;
+use App\Services\Connections\SeriesPlan;
 use App\Services\ConnectionService;
+use App\Support\BulkNames;
 use App\Support\CableColors;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -56,6 +59,19 @@ class Bench extends Component
 
     /** The user wants the cable although the ports do not match. */
     public bool $acceptMismatch = false;
+
+    /** How many cables to create, from these two ports onwards. */
+    public ?int $count = 1;
+
+    /** @var array<int, int|string> Rows of the series to create, by starting port. */
+    public array $picked = [];
+
+    /** Rows already shown, whose ticks are the user's. */
+    #[Locked]
+    public int $proposed = 0;
+
+    /** Number of the first label of a series. */
+    public ?int $labelStart = 1;
 
     /** @var array<string, mixed> Data of the last cable created, proposed for the next one. */
     #[Locked]
@@ -101,6 +117,32 @@ class Bench extends Component
         $this->toId = $to;
         $this->fill($this->lastCable);
         $this->cableType = $this->lastTypes[$a->media->value ?? ''] ?? $this->cableType;
+        $this->labelStart = preg_match('/\d{1,6}$/', $a->name, $m) === 1 ? (int) $m[0] : 1;
+    }
+
+    /**
+     * New rows start ticked if their ports are free and match; the choices
+     * already made on the others stay.
+     */
+    public function updatedCount(?int $value): void
+    {
+        $rows = $this->series();
+        $this->count = max(1, min((int) $value, count($rows)));
+        $picked = array_map(intval(...), $this->picked);
+
+        $this->picked = [];
+        foreach (array_slice($rows, 0, $this->count) as $i => $row) {
+            $wanted = $i < $this->proposed ? in_array($row['from']->id, $picked, true) : $row['problem'] === null;
+            if ($wanted && $row['possible']) {
+                $this->picked[] = $row['from']->id;
+            }
+        }
+        $this->proposed = $this->count;
+    }
+
+    public function pickWholeSeries(): void
+    {
+        $this->updatedCount(SeriesPlan::MAX);
     }
 
     /**
@@ -118,13 +160,19 @@ class Bench extends Component
 
     public function closeCable(): void
     {
-        $this->reset(['fromId', 'toId', 'connectionId', 'acceptMismatch', 'cableType', 'cableLengthM', 'cableLabel', 'color', 'notes', 'establishedAt', 'selectedTagIds']);
+        $this->reset(['fromId', 'toId', 'connectionId', 'acceptMismatch', 'count', 'picked', 'proposed', 'labelStart', 'cableType', 'cableLengthM', 'cableLabel', 'color', 'notes', 'establishedAt', 'selectedTagIds']);
         $this->resetValidation();
     }
 
-    public function save(ConnectionService $service, PortCompatibility $rules): void
+    public function save(ConnectionService $service, PortCompatibility $rules, ConnectInSeries $inSeries): void
     {
         $this->resetValidation();
+
+        if ($this->connectionId === null && $this->count > 1) {
+            $this->saveSeries($inSeries);
+
+            return;
+        }
 
         if ($this->connectionId !== null) {
             $connection = Connection::query()->findOrFail($this->connectionId);
@@ -152,9 +200,7 @@ class Bench extends Component
                 return;
             }
 
-            // Label and notes belong to one cable only.
-            $this->lastCable = $this->only(['cableLengthM', 'color', 'establishedAt', 'selectedTagIds']);
-            $this->lastTypes[$a->media->value ?? ''] = $this->cableType;
+            $this->rememberCable($a);
             $message = __('connections.toast_created');
         }
 
@@ -163,10 +209,73 @@ class Bench extends Component
         $this->dispatch('toast', type: 'success', message: $message);
     }
 
+    private function saveSeries(ConnectInSeries $inSeries): void
+    {
+        $this->authorize('create', Connection::class);
+        $this->validate([...$this->cableRules(), 'labelStart' => 'nullable|integer|min:0|max:999999']);
+
+        $count = (int) $this->count;
+        $labels = $this->cableLabel === '' ? [] : BulkNames::generate($this->cableLabel, (int) $this->labelStart, $count);
+        if (max([0, ...array_map(mb_strlen(...), $labels)]) > 80) {
+            $this->addError('cableLabel', __('connections.series_label_long'));
+
+            return;
+        }
+
+        $rows = array_slice($this->series(), 0, $count);
+        $picked = array_map(intval(...), $this->picked);
+        $chosen = array_filter($rows, fn (array $row): bool => in_array($row['from']->id, $picked, true));
+        if ($chosen === []) {
+            $this->addError('cable', __('connections.series_none'));
+
+            return;
+        }
+
+        try {
+            if (in_array(false, array_column($chosen, 'possible'), true)) {
+                throw new InvalidArgumentException;
+            }
+            // The label follows the row, so skipping a port leaves a gap
+            // instead of shifting the numbers after it.
+            $pairs = array_map(fn (array $row, int $i): array => ['from' => $row['from'], 'to' => $row['to'], 'label' => $labels[$i] ?? null], $chosen, array_keys($chosen));
+            $inSeries->execute($pairs, $this->cableAttributes(), $this->selectedTagIds);
+        } catch (InvalidArgumentException) {
+            // Taken by somebody else meanwhile: show it, and leave it out.
+            $this->updatedCount($count);
+            $this->addError('cable', __('connections.series_busy'));
+
+            return;
+        }
+
+        $this->rememberCable($rows[0]['from']);
+        $this->closeCable();
+        $this->dispatch('toast', type: 'success', message: trans_choice('connections.series_created', count($pairs), ['count' => count($pairs)]));
+    }
+
+    /**
+     * Label and notes are left out: they belong to one cable only.
+     */
+    private function rememberCable(NetworkInterface $from): void
+    {
+        $this->lastCable = $this->only(['cableLengthM', 'color', 'establishedAt', 'selectedTagIds']);
+        $this->lastTypes[$from->media->value ?? ''] = $this->cableType;
+    }
+
+    /**
+     * @return list<array{from: NetworkInterface, to: NetworkInterface, problem: string|null, possible: bool}>
+     */
+    private function series(): array
+    {
+        $a = NetworkInterface::query()->find($this->fromId);
+        $b = NetworkInterface::query()->find($this->toId);
+
+        return $a !== null && $b !== null ? app(SeriesPlan::class)->rows($a, $b) : [];
+    }
+
     /**
      * What the dialog is about: the two ends, and why they do not match.
      *
-     * @return array{from: string, to: string, problem: string|null}|null
+     * @return array{from: string, to: string, problem: string|null, max: int, rows: list<array{id: int, from: string, to: string, problem: string|null, possible: bool}>}|null
      */
     private function dialog(PortCompatibility $rules): ?array
     {
@@ -182,10 +291,17 @@ class Bench extends Component
         }
         $name = fn (NetworkInterface $if): string => ($if->equipment->name ?? '?').' · '.$if->name.($if->isRear() ? ' (rear)' : '');
 
+        $rows = $this->connectionId === null ? $this->series() : [];
+
         return [
             'from' => $name($a),
             'to' => $name($b),
             'problem' => $this->connectionId === null ? $rules->problem($a, $b) : null,
+            'max' => count($rows),
+            'rows' => $this->count > 1 ? array_map(
+                fn (array $row): array => ['id' => $row['from']->id, 'from' => $row['from']->name, 'to' => $row['to']->name, 'problem' => $row['problem'], 'possible' => $row['possible']],
+                array_slice($rows, 0, $this->count),
+            ) : [],
         ];
     }
 

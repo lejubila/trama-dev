@@ -87,10 +87,10 @@ class ConnectionService
     }
 
     /**
-     * Always in the same order: the second of two users cabling the same port
+     * Only inside a transaction. Always in the same order: the second of two users cabling the same port
      * waits here, then finds it busy.
      */
-    private function lockPorts(int ...$ids): void
+    public function lockPorts(int ...$ids): void
     {
         NetworkInterface::query()->withoutGlobalScopes()
             ->whereKey($ids)

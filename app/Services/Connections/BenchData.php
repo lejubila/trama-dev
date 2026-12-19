@@ -7,7 +7,6 @@ namespace App\Services\Connections;
 use App\Enums\ConnectionStatus;
 use App\Enums\EquipmentType;
 use App\Enums\InterfaceMedia;
-use App\Enums\InterfaceType;
 use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
@@ -86,9 +85,7 @@ class BenchData
             ?->whereKeyNot($except)
             ->with([
                 'rack:id,name',
-                'interfaces' => fn ($q) => $q
-                    ->where('type', '!=', InterfaceType::Virtual->value)
-                    ->whereIn('media', [InterfaceMedia::Copper->value, InterfaceMedia::Fiber->value]),
+                'interfaces' => fn ($q) => $q->cableable(),
             ])
             ->get()
             ->sort(fn (Equipment $a, Equipment $b): int => $this->position($a) <=> $this->position($b) ?: strnatcasecmp($a->name, $b->name))
@@ -208,9 +205,7 @@ class BenchData
         ];
 
         $byId = $interfaces->keyBy('id');
-        // Many devices have index 0 on every port: the name must decide, with
-        // p2 before p10.
-        $sorted = $interfaces->sort(fn (NetworkInterface $a, NetworkInterface $b): int => (int) $a->index <=> (int) $b->index ?: PortLabels::compare($a->name, $b->name));
+        $sorted = $interfaces->sort(PortLabels::comparePorts(...));
 
         $columns = [];
         foreach ($sorted as $if) {
