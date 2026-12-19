@@ -7,9 +7,11 @@ use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\ConnectionService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 // The service's messages are localized; assert against the English ones.
 beforeEach(function (): void {
@@ -119,4 +121,29 @@ it('allows multiple non-active connections on the same interface', function (): 
     ]);
 
     expect(Connection::query()->count())->toBe(2);
+});
+
+it('rejects a port already used at the other end of a cable', function (): void {
+    actingAsInTenant(User::factory()->create(), Tenant::factory()->create());
+    $port = fn () => NetworkInterface::factory()->ethernet()->for(Equipment::factory())->create();
+    [$a, $b, $c] = [$port(), $port(), $port()];
+    $service = app(ConnectionService::class);
+    $service->connect($a, $b, ['cable_type' => 'utp_cat6']);
+
+    expect(fn () => $service->connect($b, $c, ['cable_type' => 'utp_cat6']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $service->connect($c, $a, ['cable_type' => 'utp_cat6']))->toThrow(InvalidArgumentException::class)
+        ->and(Connection::query()->count())->toBe(1);
+});
+
+it('locks both ports before checking that they are free', function (): void {
+    actingAsInTenant(User::factory()->create(), Tenant::factory()->create());
+    $port = fn () => NetworkInterface::factory()->ethernet()->for(Equipment::factory())->create();
+    [$a, $b] = [$port(), $port()];
+
+    DB::enableQueryLog();
+    app(ConnectionService::class)->connect($b, $a, ['cable_type' => 'utp_cat6']);
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    expect($queries[0])->toContain('order by "id" asc for update');
 });

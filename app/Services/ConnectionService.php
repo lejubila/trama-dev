@@ -19,7 +19,8 @@ class ConnectionService
      *  - both currently free of an active connection
      *
      * The DB-level partial unique indexes (connections_{from,to}_active_unique)
-     * back up the third check for the rare race condition window.
+     * only back up part of the third check: they miss a port used as "from" in
+     * one cable and as "to" in another, hence the lock on the two ports.
      *
      * @param  array{cable_type: string, cable_length_m?: float|null, cable_label?: string|null, color?: string|null, notes?: string|null, established_at?: string|null}  $cable
      */
@@ -34,6 +35,14 @@ class ConnectionService
         }
 
         return DB::transaction(function () use ($a, $b, $cable): Connection {
+            // Lock both ports, always in the same order: the second of two
+            // users cabling the same port waits here, then finds it busy.
+            NetworkInterface::query()->withoutGlobalScopes()
+                ->whereKey([$a->getKey(), $b->getKey()])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id');
+
             if ($a->activeConnection() !== null || $b->activeConnection() !== null) {
                 throw new InvalidArgumentException(__('connections.err_busy'));
             }
