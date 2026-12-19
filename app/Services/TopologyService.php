@@ -970,12 +970,15 @@ class TopologyService
             $transitB = [];
 
             $termA = $this->resolveTerminal($c->fromInterface, $byInterface, $visited, $transitA);
+            $portsA = count($visited);
             $termB = $this->resolveTerminal($c->toInterface, $byInterface, $visited, $transitB);
 
             // Consume every connection touched by this chain so we don't
             // re-emit the same passthrough from a different starting hop.
-            $chain = [(int) $c->id];
-            foreach (array_keys($visited) as $ifId) {
+            // Listed in path order, from end A to end B.
+            $ports = array_keys($visited);
+            $chain = [];
+            foreach ([...array_reverse(array_slice($ports, 0, $portsA)), ...array_slice($ports, $portsA)] as $ifId) {
                 $touched = $byInterface[$ifId] ?? null;
                 if ($touched !== null) {
                     $consumed[$touched->id] = true;

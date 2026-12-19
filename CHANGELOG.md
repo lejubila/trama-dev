@@ -19,6 +19,10 @@ descritte in `docs/PHASE_*.md`.
 - **Modalità *Collega* nella topologia**: si tira un cavo da un dispositivo
   all'altro, o si toccano uno dopo l'altro, e si scelgono le porte. La mappa si
   aggiorna senza spostare i dispositivi.
+- **Cavi dalla topologia**: un clic su una linea apre il dettaglio del cavo, da
+  modificare, dismettere o scollegare; con i patch panel nascosti elenca tutti
+  i cavi del percorso. Nel riepilogo del dispositivo ogni interfaccia mostra
+  la sua connessione, e le connessioni si possono eliminare.
 - Nuova visita *Cabla un rack intero* nella guida in linea.
 
 ### Corretto

@@ -848,6 +848,10 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             window.Livewire.dispatch('link-devices', { from: id(from), to: id(to) });
         },
 
+        _closeCard() {
+            window.dispatchEvent(new CustomEvent('topology-card-close'));
+        },
+
         _bindEvents() {
             // Cytoscape remembers where the map is in the page and misses
             // shifts caused by content above it: presses would land off target.
@@ -855,6 +859,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             this._bindLinking();
             this.cy.on('tap', 'node', (evt) => {
                 if (this.linking) return;
+                this._closeCard();
                 const id = String(evt.target.data('id') || '').replace('eq-', '');
                 const num = parseInt(id, 10);
                 if (!Number.isNaN(num)) {
@@ -864,6 +869,18 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 // Left-click anywhere closes the context menu (the user has
                 // clearly moved on to another interaction).
                 this.closeContextMenu();
+            });
+
+            // A line standing for a cable, or for several through hidden patch
+            // panels. Wi-Fi, VPN and virtual links have no cable to show.
+            this.cy.on('tap', 'edge', (evt) => {
+                if (this.linking) return;
+                this.closeContextMenu();
+                this._clearHighlight();
+                const single = /^cn-(\d+)$/.exec(evt.target.id());
+                const ids = evt.target.data('connectionIds') || (single ? [Number(single[1])] : []);
+                if (ids.length > 0) window.Livewire.dispatch('cable-clicked', { ids });
+                else this._closeCard();
             });
 
             this.cy.on('dbltap', 'node', (evt) => {
@@ -903,9 +920,11 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             }
 
             this.cy.on('tap', (evt) => {
-                if (evt.target === this.cy) {
+                // Alpine wraps this.cy in a proxy, which never equals the target.
+                if (evt.target === window.Alpine.raw(this.cy)) {
                     // Tap on empty canvas: drop selection AND restore full
                     // opacity on every node and edge.
+                    this._closeCard();
                     this.cy.elements(':selected').unselect();
                     this._clearHighlight();
                     this.closeContextMenu();

@@ -521,6 +521,7 @@
     </div>
 
     <livewire:equipment.drawer />
+    <livewire:connections.cable-card />
     @if ($canEdit)
         <livewire:connections.link-devices />
     @endif

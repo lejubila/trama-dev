@@ -89,6 +89,7 @@ return [
     'series_busy' => 'Nel frattempo una porta è stata occupata: nessun cavo è stato creato. Controlla l\'elenco e riprova.',
     'series_create' => 'Crea connessioni',
     'series_created' => '{1} Creata :count connessione.|[2,*] Create :count connessioni.',
+    'card_title' => 'Dettaglio del collegamento',
     'link_title' => 'Collega due dispositivi',
     'link_done' => 'Fatto',
     'toast_created' => 'Connessione creata.',

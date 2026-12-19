@@ -137,20 +137,64 @@ class BenchData
             ->with(['fromInterface.equipment', 'toInterface.equipment'])
             ->orderBy('id')
             ->get()
-            ->map(fn (Connection $c): array => [
-                'id' => (int) $c->getKey(),
-                'type' => $c->cable_type,
-                'label' => $c->cable_label,
-                'length' => $c->cable_length_m !== null ? (string) (float) $c->cable_length_m : null,
-                // Goes into a style attribute, and the API accepts any text.
-                'color' => preg_match(CableColors::HEX_REGEX, (string) $c->color) === 1 ? (string) $c->color : self::DEFAULT_COLOR,
-                'ends' => [
-                    $this->end($c->from_interface_id, $c->fromInterface),
-                    $this->end($c->to_interface_id, $c->toInterface),
-                ],
-            ])
+            ->map(fn (Connection $c): array => $this->cable($c))
             ->values()
             ->all();
+    }
+
+    /**
+     * Active cables that follow one another, each turned so that its second
+     * end is where the next one goes on.
+     *
+     * @param  list<int>  $ids
+     * @return list<Cable>
+     */
+    public function path(array $ids): array
+    {
+        $found = Connection::query()
+            ->where('status', ConnectionStatus::Active->value)
+            ->with(['fromInterface.equipment', 'toInterface.equipment'])
+            ->findMany($ids)
+            ->keyBy('id');
+        $cables = array_values(array_filter(array_map(fn (int $id): ?Connection => $found->get($id), $ids)));
+        $devices = fn (Connection $c): array => [$c->fromInterface?->equipment_id, $c->toInterface?->equipment_id];
+
+        $path = [];
+        foreach ($cables as $i => $c) {
+            [$from, $to] = $devices($c);
+            $next = $cables[$i + 1] ?? null;
+            $previous = $cables[$i - 1] ?? null;
+            $turned = $next !== null
+                ? ! in_array($to, $devices($next), true) && in_array($from, $devices($next), true)
+                : $previous !== null && ! in_array($from, $devices($previous), true) && in_array($to, $devices($previous), true);
+
+            $cable = $this->cable($c);
+            if ($turned) {
+                $cable['ends'] = [$cable['ends'][1], $cable['ends'][0]];
+            }
+            $path[] = $cable;
+        }
+
+        return $path;
+    }
+
+    /**
+     * @return Cable
+     */
+    private function cable(Connection $c): array
+    {
+        return [
+            'id' => (int) $c->getKey(),
+            'type' => $c->cable_type,
+            'label' => $c->cable_label,
+            'length' => $c->cable_length_m !== null ? (string) (float) $c->cable_length_m : null,
+            // Goes into a style attribute, and the API accepts any text.
+            'color' => preg_match(CableColors::HEX_REGEX, (string) $c->color) === 1 ? (string) $c->color : self::DEFAULT_COLOR,
+            'ends' => [
+                $this->end($c->from_interface_id, $c->fromInterface),
+                $this->end($c->to_interface_id, $c->toInterface),
+            ],
+        ];
     }
 
     /**
