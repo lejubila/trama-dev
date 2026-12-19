@@ -40,6 +40,19 @@
     pointer-events: none;
 }
 
+/* It also hides the overflow of the element's parent, which cuts the map and
+   stops tall forms from scrolling on a phone: keep what the page asks for. */
+:not(body):has(> .driver-active-element) {
+    overflow: visible !important;
+}
+.overflow-y-auto:not(body):has(> .driver-active-element),
+.overflow-x-auto:not(body):has(> .driver-active-element) {
+    overflow: auto !important;
+}
+.overflow-hidden:not(body):has(> .driver-active-element) {
+    overflow: hidden !important;
+}
+
 /* Guided tour popover, restyled to match the app. */
 .driver-popover.trama-guide-popover {
     @apply max-w-sm rounded-lg bg-white p-4 text-gray-700 shadow-xl ring-1 ring-black/5;
