@@ -6,7 +6,6 @@ namespace App\Livewire\Equipment\Concerns;
 
 use App\Models\EquipmentTemplate;
 use App\Support\Tenancy\TenantContext;
-use Illuminate\Support\Collection;
 
 /**
  * "Da template" field of the create forms (equipment list and rack slot).
@@ -18,10 +17,14 @@ trait UsesEquipmentTemplate
 {
     public ?int $templateId = null;
 
-    /** Search and type filter of the picker: with the bundled catalogue there are thousands of templates. */
+    /** Text typed in the picker: with the bundled catalogue there are thousands of templates. */
     public string $templateSearch = '';
 
-    public string $templateType = '';
+    protected function resetTemplate(): void
+    {
+        $this->templateId = null;
+        $this->templateSearch = '';
+    }
 
     /**
      * Pre-fills type, vendor, model and rack height from the template. The
@@ -35,6 +38,7 @@ trait UsesEquipmentTemplate
             return;
         }
 
+        $this->templateSearch = '';
         $this->type = $template->type->value;
         $this->vendor = (string) ($template->vendor ?? '');
         $this->modelName = (string) ($template->model ?? '');
@@ -62,43 +66,62 @@ trait UsesEquipmentTemplate
     }
 
     /**
-     * Tenant templates first, then the globals, for the select: the first
-     * matches of the search, plus the chosen template even if it isn't one.
+     * State of the picker: the chosen template, or the first matches of the
+     * search, the customer's own templates before the globals.
      *
-     * @return array{tenant: Collection<int, EquipmentTemplate>, global: Collection<int, EquipmentTemplate>, matches: int, searchable: bool}
+     * @return array{available: bool, query: string, chosen: array{id: int, name: string, meta: string}|null, groups: array<string, array<int, array{id: int, name: string, meta: string}>>, note: string|null}
      */
     protected function templateOptions(): array
     {
+        $state = ['available' => false, 'query' => $this->templateSearch, 'chosen' => null, 'groups' => [], 'note' => null];
         if (! auth()->user()?->can('viewAny', EquipmentTemplate::class)) {
-            return ['tenant' => collect(), 'global' => collect(), 'matches' => 0, 'searchable' => false];
+            return $state;
+        }
+
+        $chosen = $this->selectedTemplate();
+        if ($chosen !== null) {
+            return [...$state, 'available' => true, 'chosen' => $this->templateRow($chosen)];
         }
 
         $limit = 50;
-        $query = EquipmentTemplate::query()->visibleTo(TenantContext::id());
-        $searchable = (clone $query)->count() > $limit;
-        if ($searchable) {
-            $query->search($this->templateSearch)
-                ->when($this->templateType !== '', fn ($q) => $q->where('type', $this->templateType));
-        }
-
+        $visible = EquipmentTemplate::query()->visibleTo(TenantContext::id());
+        $query = (clone $visible)->search($this->templateSearch, withType: true);
         $matches = (clone $query)->count();
-        $all = $query
+        $found = $query
             ->orderByRaw('tenant_id IS NULL')
             ->orderBy('name')
             ->limit($limit)
             ->get(['id', 'tenant_id', 'name', 'type', 'vendor', 'model']);
 
-        $chosen = $this->selectedTemplate();
-        if ($chosen !== null && ! $all->contains('id', $chosen->getKey())) {
-            $all->push($chosen);
+        // Keys run across the groups: the keyboard moves over one single list.
+        foreach ($found as $index => $template) {
+            $group = $template->isGlobal() ? __('templates.scope_global') : __('templates.scope_tenant');
+            $state['groups'][$group][$index] = $this->templateRow($template);
         }
 
-        return [
-            'tenant' => $all->whereNotNull('tenant_id')->values(),
-            'global' => $all->whereNull('tenant_id')->values(),
-            'matches' => $matches,
-            'searchable' => $searchable,
-        ];
+        $state['available'] = $matches > 0 || $visible->exists();
+        $state['note'] = match (true) {
+            $matches === 0 => __('templates.picker_empty'),
+            $matches > $limit => __('templates.picker_refine', ['shown' => $limit, 'count' => $matches]),
+            default => null,
+        };
+
+        return $state;
+    }
+
+    /**
+     * @return array{id: int, name: string, meta: string}
+     */
+    private function templateRow(EquipmentTemplate $template): array
+    {
+        $model = trim($template->vendor.' '.$template->model);
+        $meta = [$template->type->label()];
+        // Catalogue names already are "vendor model".
+        if ($model !== '' && mb_stripos($template->name, (string) $template->model) === false) {
+            $meta[] = $model;
+        }
+
+        return ['id' => (int) $template->getKey(), 'name' => $template->name, 'meta' => implode(' · ', $meta)];
     }
 
     /**

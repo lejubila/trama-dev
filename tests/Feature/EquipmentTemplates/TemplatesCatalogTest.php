@@ -71,14 +71,23 @@ it('searches the template picker when there are many templates', function (): vo
         ->set('templateSearch', '60f fortinet')
         ->assertSee('FortiGate 60F')
         ->assertDontSee('AAA 01')
-        ->set('templateId', $target->id)
-        ->set('templateSearch', '')
-        ->set('templateType', EquipmentType::Switch->value)
-        // The chosen template stays in the list even when it doesn't match.
+        // A word of the query can be the device type.
+        ->set('templateSearch', 'firewall 60f')
         ->assertSee('FortiGate 60F')
-        ->assertSee('AAA 01')
+        ->assertDontSee('AAA 01')
         ->set('templateSearch', 'zzz')
-        ->assertSee(trans_choice('templates.picker_matches', 0));
+        ->assertSee(__('templates.picker_empty'))
+        // Once chosen, the template takes the place of the search field.
+        ->set('templateId', $target->id)
+        ->assertSet('templateSearch', '')
+        ->assertSee('FortiGate 60F')
+        ->assertDontSeeHtml('id="template-search"')
+        ->set('templateId', null)
+        ->assertSeeHtml('id="template-search"')
+        ->assertSee(__('templates.picker_refine', ['shown' => 50, 'count' => 56]))
+        ->set('templateSearch', 'aaa')
+        ->call('openCreate')
+        ->assertSet('templateSearch', '');
 });
 
 it('offers a connector already in use even if it is not a common one', function (): void {

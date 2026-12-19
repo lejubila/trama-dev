@@ -184,7 +184,8 @@ class Index extends Component
     public function openCreate(): void
     {
         $this->authorize('create', Equipment::class);
-        $this->reset(['editingId', 'duplicatingFromId', 'templateId', 'rackId', 'roomId', 'hostEquipmentId', 'hypervisorVendor', 'vcpu', 'ramMb', 'diskGb', 'guestOs', 'mounted', 'positionUStart', 'existingIconPath', 'onTop']);
+        $this->reset(['editingId', 'duplicatingFromId', 'rackId', 'roomId', 'hostEquipmentId', 'hypervisorVendor', 'vcpu', 'ramMb', 'diskGb', 'guestOs', 'mounted', 'positionUStart', 'existingIconPath', 'onTop']);
+        $this->resetTemplate();
         $this->resetDetails();
         $this->positionUHeight = 1;
         $this->positionOrient = 'front';
@@ -200,7 +201,7 @@ class Index extends Component
         $this->fillFormFrom($eq);
         $this->editingId = $eq->getKey();
         $this->duplicatingFromId = null;
-        $this->templateId = null;
+        $this->resetTemplate();
         $this->resetErrorBag();
         $this->showForm = true;
     }
@@ -218,7 +219,7 @@ class Index extends Component
         $this->fillFormFrom($eq);
         $this->editingId = null;
         $this->duplicatingFromId = $eq->getKey();
-        $this->templateId = null;
+        $this->resetTemplate();
         $this->name = $duplicator->nextName($eq);
         // Identifiers of the physical unit must not be cloned.
         $this->serial = '';
@@ -436,7 +437,7 @@ class Index extends Component
                 default => __('equipment.toast_created'),
             });
             $this->duplicatingFromId = null;
-            $this->templateId = null;
+            $this->resetTemplate();
             $this->guideCreated('equipment', $eq);
         }
 
@@ -590,7 +591,7 @@ class Index extends Component
             'hypervisorVendors' => HypervisorVendor::cases(),
             'templateOptions' => $this->showForm && $this->editingId === null && $this->duplicatingFromId === null
                 ? $this->templateOptions()
-                : ['tenant' => collect(), 'global' => collect(), 'matches' => 0, 'searchable' => false],
+                : ['available' => false],
             'templatePreview' => $this->showForm && $this->editingId === null ? $this->templatePreview() : null,
             'duplicatingInterfaceCount' => $this->showForm && $this->duplicatingFromId !== null
                 ? NetworkInterface::query()->where('equipment_id', $this->duplicatingFromId)->count()

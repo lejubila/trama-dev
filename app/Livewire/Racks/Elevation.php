@@ -92,7 +92,7 @@ class Elevation extends Component
         $this->authorize('create', Equipment::class);
 
         $this->resetDetails();
-        $this->templateId = null;
+        $this->resetTemplate();
         $this->selectedU = $u;
         // The slot belongs to the side the user is currently viewing.
         // Falling back to component state keeps backwards-compat with
@@ -116,7 +116,7 @@ class Elevation extends Component
         $this->authorize('create', Equipment::class);
 
         $this->resetDetails();
-        $this->templateId = null;
+        $this->resetTemplate();
         $this->selectedU = null;
         $this->onTop = true;
         $this->positionUHeight = 1;
@@ -129,7 +129,7 @@ class Elevation extends Component
         $this->showForm = false;
         $this->selectedU = null;
         $this->onTop = false;
-        $this->templateId = null;
+        $this->resetTemplate();
     }
 
     public function saveEquipment(RackPlacementService $placement): void
@@ -205,7 +205,7 @@ class Elevation extends Component
             'statuses' => EquipmentStatus::cases(),
             'allTags' => $this->showForm ? Tag::query()->orderBy('name')->get() : collect(),
             'canEdit' => auth()->user()?->can('create', Equipment::class) ?? false,
-            'templateOptions' => $this->showForm ? $this->templateOptions() : ['tenant' => collect(), 'global' => collect(), 'matches' => 0, 'searchable' => false],
+            'templateOptions' => $this->showForm ? $this->templateOptions() : ['available' => false],
             'templatePreview' => $this->showForm ? $this->templatePreview() : null,
         ]);
     }

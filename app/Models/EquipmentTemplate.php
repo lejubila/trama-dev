@@ -123,18 +123,24 @@ class EquipmentTemplate extends Model implements AuditableContract
     /**
      * Every word must appear in the name, the vendor or the model, in any
      * order: "fortinet 60f" finds "Fortinet FortiGate 60F".
+     * With $withType a word may also be (part of) the name of the device type.
      *
      * @param  Builder<EquipmentTemplate>  $query
      * @return Builder<EquipmentTemplate>
      */
-    public function scopeSearch(Builder $query, string $text): Builder
+    public function scopeSearch(Builder $query, string $text, bool $withType = false): Builder
     {
         foreach (preg_split('/\s+/', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
             $needle = '%'.addcslashes($word, '%_\\').'%';
-            $query->where(function (Builder $q) use ($needle): void {
+            // Shorter words are found in too many type names to be useful.
+            $types = $withType && mb_strlen($word) >= 3
+                ? array_filter(EquipmentType::cases(), fn (EquipmentType $type): bool => mb_stripos($type->label(), $word) !== false)
+                : [];
+            $query->where(function (Builder $q) use ($needle, $types): void {
                 $q->where('name', 'ilike', $needle)
                     ->orWhere('vendor', 'ilike', $needle)
-                    ->orWhere('model', 'ilike', $needle);
+                    ->orWhere('model', 'ilike', $needle)
+                    ->when($types !== [], fn (Builder $qq) => $qq->orWhereIn('type', $types));
             });
         }
 
