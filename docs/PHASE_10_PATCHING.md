@@ -122,3 +122,18 @@ Toccando una porta occupata: estremi, dati del cavo, *Modifica*, *Dismetti*,
    misti, limite, annullamento completo in caso di errore.
 5. **Topologia e chiusura** — modalità Collega, guida in linea, testi it/en,
    CHANGELOG, versione **1.2.0** e note di rilascio in inglese.
+
+## Stato
+
+Completata nella versione **1.2.0**. Rispetto al piano:
+
+- Topologia: il riquadro mostra tutte le porte dei due dispositivi, non solo
+  quelle libere. È lo stesso banco, quindi permette anche il collegamento in
+  serie e di modificare o togliere i cavi esistenti, e resta aperto per
+  tirarne altri.
+- *Collega* manca nella pagina di uno snapshot, ma c'è quando lo si riapre
+  nella topologia live: lì i cavi si creano sui dati attuali.
+- L'ordine naturale delle porte vale anche nella scheda del dispositivo e nel
+  menu della topologia.
+- La logica comune sta nel trait `Connections\Concerns\PatchesPorts` e nelle
+  viste `livewire/connections/partials`.

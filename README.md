@@ -29,6 +29,8 @@ Laravel 11 · Livewire 3 · Alpine.js · Tailwind · PostgreSQL 16 · Redis 7 ·
   Guida in **[docs/MCP.md](docs/MCP.md)**.
 - **Polish** (FASE 8): dashboard con KPI cached, ricerca globale debounced, dark mode persistente,
   notifiche persistenti con bell badge, mini-mappa room.
+- **Cablaggio visuale** (FASE 10): banco con le porte disegnate, collegamento per trascinamento o
+  tocco, anche in serie fino a 100 cavi; modalità *Collega* nella topologia.
 
 ## Prerequisiti
 

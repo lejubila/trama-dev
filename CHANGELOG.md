@@ -4,6 +4,33 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
+## [1.2.0] — 2026-12-19
+
+### Cablaggio visuale (FASE 10)
+
+- **Banco di cablaggio**, dalla pagina Connessioni e da rack, locale e
+  dispositivo: le porte di uno o due rack o locali disegnate, con i cavi
+  esistenti. Si collega trascinando da porta a porta, toccandole una dopo
+  l'altra o da tastiera; toccando una porta occupata si modifica, si dismette
+  o si toglie il cavo. Le porte non compatibili (rame/fibra, fronte/retro)
+  richiedono una conferma. Il cliente lo vede in sola lettura.
+- **Collegamento in serie**, fino a 100 cavi per volta: anteprima riga per
+  riga, etichette numerate con `%` e un'unica transazione.
+- **Modalità *Collega* nella topologia**: si tira un cavo da un dispositivo
+  all'altro, o si toccano uno dopo l'altro, e si scelgono le porte. La mappa si
+  aggiorna senza spostare i dispositivi.
+- Nuova visita *Cabla un rack intero* nella guida in linea.
+
+### Corretto
+
+- Una porta non può più finire in due cavi attivi, nemmeno se due persone la
+  collegano nello stesso momento, né riattivando un cavo dismesso quando una
+  delle sue porte è già occupata.
+- Porte ordinate per numero (eth1, eth09, eth10) anche nella scheda del
+  dispositivo e nel menu della topologia.
+- Topologia su telefono: la mappa non è più schiacciata dai filtri e la barra
+  dei pulsanti non esce dallo schermo.
+
 ## [1.1.0] — 2026-12-18
 
 ### Template dei dispositivi (FASE 9)
