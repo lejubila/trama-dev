@@ -59,6 +59,8 @@ descritte in `docs/PHASE_*.md`.
 ### Aggiornamento
 
 Richiede `php artisan migrate` (4 nuove migration) e `npm run build`.
+Facoltativo: `php artisan templates:catalog` per installare il catalogo dei
+template (vedi README).
 
 ## [1.0.0] — 2026-12-17
 

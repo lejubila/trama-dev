@@ -66,6 +66,10 @@ docker compose exec app php artisan storage:link
 docker compose exec app npm install
 docker compose exec app npm run build
 # (in dev usa: docker compose exec app npm run dev)
+
+# 8. Facoltativo: installa il catalogo dei template dei dispositivi
+#    (oltre 4.000 modelli con le loro porte; richiede un paio di minuti)
+docker compose exec app php artisan templates:catalog
 ```
 
 > **Errore `vendor does not exist and could not be created`** (o permessi negati su
@@ -93,6 +97,36 @@ Mailpit (cattura email in dev) su **http://localhost:8025**.
 | Admin   | admin@demo.test      | password   |
 | Tecnico | tecnico@demo.test    | password   |
 | Cliente | cliente@demo.test    | password   |
+
+### Template dei dispositivi
+
+Il catalogo in `database/equipment-templates` contiene modelli pronti per tutti i
+tipi di dispositivo, da scegliere nel campo *Da template* quando si crea un
+dispositivo. Non viene installato da `migrate --seed`: va caricato a parte, anche su
+un'installazione già in uso.
+
+```bash
+# Tutto il catalogo, come template globali (visibili per tutti i clienti)
+docker compose exec app php artisan templates:catalog
+
+# Elenco dei pacchetti, e installazione di alcuni soltanto
+docker compose exec app php artisan templates:catalog --list
+docker compose exec app php artisan templates:catalog rete-firewall rete-wifi
+
+# Rimuove i template del catalogo mai modificati
+docker compose exec app php artisan templates:catalog --remove
+```
+
+- Dopo un `git pull` che aggiorna il catalogo basta rilanciare il comando: aggiunge i
+  template nuovi e aggiorna quelli cambiati, senza creare doppioni né toccare quelli che
+  hai modificato. Quelli che hai eliminato vengono però ricreati.
+- Per installare un pacchetto solo per un cliente usa *Template → Importa* e carica il
+  file `.trama-templates.zip` scegliendo la destinazione.
+- I dati vengono in gran parte dalla libreria NetBox
+  [devicetype-library](https://github.com/netbox-community/devicetype-library) (CC0),
+  il resto è compilato a mano: la descrizione di ogni template ne indica l'origine.
+  Verifica le porte sulla scheda tecnica del produttore. Per rigenerare il catalogo vedi
+  [tools/equipment-templates](tools/equipment-templates/README.md).
 
 ## Comandi utili
 
@@ -205,6 +239,8 @@ cancellato e ripristinato.
    docker compose up -d scheduler
    docker compose exec app php artisan demo:reset
    ```
+   Il ripristino, anche quello giornaliero, cancella pure i template globali: se li vuoi
+   nella demo, rilancia `php artisan templates:catalog` dopo ogni reset.
 
 In modalità demo:
 - la pagina di login mostra il pulsante **Entra nella demo** e le credenziali;
