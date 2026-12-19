@@ -10,8 +10,8 @@
     </x-page-header>
 
     @if ($showSaveAsTemplate)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div class="bg-white rounded-md shadow-lg w-full max-w-md p-6">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div class="bg-white rounded-md shadow-lg my-auto w-full max-w-md p-6">
                 <h2 class="text-lg font-semibold mb-2">{{ __('templates.save_as_title') }}</h2>
                 <p class="text-xs text-gray-500 mb-4">{{ __('templates.save_as_hint') }}</p>
                 <form wire:submit="saveAsTemplate" class="space-y-3">
@@ -370,8 +370,8 @@
     @endif
 
     @if ($showIfForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 overflow-y-auto">
-            <div data-guide="interfaces.form" class="bg-white rounded-md shadow-lg w-full max-w-2xl p-6 my-8">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div data-guide="interfaces.form" class="bg-white rounded-md shadow-lg my-auto w-full max-w-2xl p-6">
                 <h2 class="text-lg font-semibold mb-4">{{ $editingIfId ? __('equipment.if_form_edit') : __('equipment.new_interface') }}</h2>
                 <form wire:submit="saveIf" class="space-y-3">
                     @if ($editingIfId === null)

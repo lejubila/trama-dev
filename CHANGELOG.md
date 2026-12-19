@@ -42,6 +42,8 @@ descritte in `docs/PHASE_*.md`.
 - Con "Nascondi patch panel / prese" ogni collegamento tra due dispositivi ha
   la sua linea: prima se ne vedeva uno solo per coppia, anche per i cavi
   diretti.
+- Su schermi piccoli le finestre con i moduli non tagliano più la parte in
+  alto quando sono più lunghe dello schermo.
 - Su schermi piccoli le tabelle scorrono in orizzontale invece di essere
   tagliate.
 

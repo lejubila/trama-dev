@@ -100,8 +100,8 @@
     </div>
 
     @if ($formType !== '')
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div data-guide="vpn.form" class="bg-white rounded-md shadow-lg w-full max-w-lg p-6">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div data-guide="vpn.form" class="bg-white rounded-md shadow-lg my-auto w-full max-w-lg p-6">
                 <h2 class="text-lg font-semibold mb-4">
                     {{ $editingId
                         ? ($formType === 'remote' ? __('vpn.form_edit_remote') : __('vpn.form_edit_site'))

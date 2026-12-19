@@ -82,8 +82,8 @@
     @endif
 
     @if ($showEditForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div class="bg-white dark:bg-slate-800 rounded-md shadow-lg w-full max-w-lg p-6">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div class="bg-white dark:bg-slate-800 rounded-md shadow-lg my-auto w-full max-w-lg p-6">
                 <h2 class="text-lg font-semibold mb-4 text-gray-900 dark:text-slate-100">{{ __('topology.snap_edit') }}</h2>
                 <form wire:submit="saveEdit" class="space-y-3">
                     <div>

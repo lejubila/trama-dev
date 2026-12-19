@@ -79,8 +79,8 @@
     @endif
 
     @if ($showRoomForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div data-guide="rooms.form" class="bg-white rounded-md shadow-lg w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div data-guide="rooms.form" class="bg-white rounded-md shadow-lg my-auto w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
                 <h2 class="text-lg font-semibold mb-4">{{ $editingRoomId ? __('sites.room_form_edit') : __('sites.room_form_new') }}</h2>
                 <form wire:submit="saveRoom" class="space-y-3">
                     <div>

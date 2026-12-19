@@ -140,8 +140,8 @@
     <div class="mt-4">{{ $equipment->links() }}</div>
 
     @if ($showForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 overflow-y-auto">
-            <div data-guide="equipment.form" class="bg-white rounded-md shadow-lg w-full max-w-2xl p-6 my-8">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div data-guide="equipment.form" class="bg-white rounded-md shadow-lg my-auto w-full max-w-2xl p-6">
                 <h2 class="text-lg font-semibold mb-4">{{ $editingId ? __('equipment.form_edit') : ($duplicatingFromId ? __('equipment.form_duplicate') : __('equipment.new')) }}</h2>
                 @if ($duplicatingFromId)
                     <p class="-mt-2 mb-4 text-sm text-gray-500">{{ __('equipment.duplicate_note', ['count' => $duplicatingInterfaceCount]) }}</p>

@@ -101,8 +101,8 @@
     </div>
 
     @if ($showForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div class="bg-white rounded-md shadow-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div class="bg-white rounded-md shadow-lg my-auto w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
                 <h2 class="text-lg font-semibold mb-4">{{ $editingGrantId ? __('settings.form_edit_app') : ($editingId ? __('settings.form_edit_token') : __('settings.form_new_token')) }}</h2>
                 <form wire:submit="save" class="space-y-5">
                     @unless ($editingGrantId)

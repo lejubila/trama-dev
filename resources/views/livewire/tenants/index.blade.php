@@ -63,8 +63,8 @@
     </div>
 
     @if ($showForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div data-guide="tenants.form" class="bg-white dark:bg-slate-800 rounded-md shadow-lg w-full max-w-md p-6">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div data-guide="tenants.form" class="bg-white dark:bg-slate-800 rounded-md shadow-lg my-auto w-full max-w-md p-6">
                 <h2 class="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">{{ __('tenants.new') }}</h2>
                 <form wire:submit="save" class="space-y-3">
                     <div>

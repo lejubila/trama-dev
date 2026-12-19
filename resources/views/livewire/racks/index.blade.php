@@ -55,8 +55,8 @@
     <div class="mt-4">{{ $racks->links() }}</div>
 
     @if ($showForm)
-        <div class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-            <div data-guide="racks.form" class="bg-white rounded-md shadow-lg w-full max-w-lg p-6">
+        <div class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
+            <div data-guide="racks.form" class="bg-white rounded-md shadow-lg my-auto w-full max-w-lg p-6">
                 <h2 class="text-lg font-semibold mb-4">{{ $editingId ? __('racks.form_edit') : __('racks.form_new') }}</h2>
                 <form wire:submit="save" class="space-y-3">
                     <div>

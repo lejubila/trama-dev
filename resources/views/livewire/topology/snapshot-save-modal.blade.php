@@ -4,9 +4,9 @@
         x-show="open"
         x-cloak
         x-transition.opacity
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+        class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 py-4"
     >
-        <div data-guide="snapshot.form" class="bg-white dark:bg-slate-800 rounded-lg shadow-xl w-full max-w-lg mx-4 p-6">
+        <div data-guide="snapshot.form" class="bg-white dark:bg-slate-800 rounded-lg shadow-xl my-auto w-full max-w-lg mx-4 p-6">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">
                 {{ $mode === 'overwrite' ? __('topology.snap_replace_title') : __('topology.snap_save_title') }}
             </h3>
