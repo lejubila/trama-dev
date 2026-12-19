@@ -151,7 +151,11 @@ def parse_ports(spec):
         count = re.search(r'\s?\*(\d+)$', name)
         names = [f'{name[:count.start()]} {i}' for i in range(1, int(count[1]) + 1)] if count else [name]
         for n in names:
-            if what in SPEEDS:
+            power = re.match(r'(in|out|flt)/(.+)$', what)
+            if power:
+                use = {'in': 'Ingresso', 'out': 'Uscita', 'flt': 'Uscita solo filtrata, senza batteria'}[power[1]]
+                ports.append(port(n, 'power', 'copper', power[2], None, None, use))
+            elif what in SPEEDS:
                 ports.append(port(n, 'management' if flag == 'mgmt' else 'ethernet', 'copper', 'rj45', SPEEDS[what], flag if flag in ('pd', 'pse') else None))
             else:
                 ports.append({

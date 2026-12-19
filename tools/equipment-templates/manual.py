@@ -6,7 +6,8 @@ Ports are given as a compact string of comma separated tokens:
 *N makes N numbered ports. SPEC: 100m 1g 2g5 5g 10g (RJ45), sfp sfp+ (slots),
 sc lc (fixed fiber, 1G), sc100 (100M), wifi, bt, fxs fxo (RJ11), key (keystone
 copper), keylc (keystone fiber LC), nic (virtual NIC), kvm (RJ45 KVM port),
-ser (RJ45 serial), db9 (DB9 serial), con (serial, connector unknown).
+ser (RJ45 serial), db9 (DB9 serial), con (serial, connector unknown),
+in/X out/X flt/X (power inlet, outlet, filtered-only outlet with connector X).
 
 Rows: (type, vendor, [models], ports, {u: rack units, mounted: bool, desc,
 source: where the data comes from, when it was checked}).
@@ -324,4 +325,81 @@ ROWS = [
     ('other', 'Crestron', ['AirMedia AM-3200-WF'], PCW, {}),
     ('other', 'Barco', ['ClickShare CX-20', 'ClickShare CX-30', 'ClickShare CX-50'], PCW, {}),
     ('other', 'Axis', ['C1310-E Mk II (altoparlante di rete)'], 'LAN:100m+pd', {}),
+]
+
+
+# ------------------------------------------------------------ Tecnoware UPS
+# One row per machine: the battery options (/C, /2D, …) share body and
+# sockets. (code, model, height in cm, rack mounted, ports, note)
+TECNOWARE = 'Dati da tecnoware.com (dicembre 2026): schede, manuali e foto del retro.'
+TERMINALS = 'Ingresso:in/morsetti,Uscita:out/morsetti'
+SLOT = 'Scheda di rete SNMP opzionale: se è installata, aggiungi la porta LAN.'
+ASSUMED = 'Il sito non descrive le connessioni: i morsetti sono dedotti dalla potenza.'
+
+
+def iec(inlet, outlets, extra=''):
+    return f'Ingresso:in/{inlet},Uscita *{outlets}:out/c13{extra}'
+
+
+def schuko(outlets):
+    return f'Ingresso:in/schuko,Uscita *{outlets}:out/schuko'
+
+
+TECNOWARE_UPS = [
+    ('FGCERAPLDC252', 'ERA PLUS DC 25W (9/12V, PoE, USB)', 2.8, False, 'Ingresso:in/spina 2 poli,DC:out/dc 5.5x2.5,USB:out/usb-a,PoE:100m+pse', 'PoE passivo 24/48 V sui pin 4/5 e 7/8, non 802.3af.'),
+    ('FGCERAPLDC253C', 'ERA PLUS DC 25W (USB-A, USB-C)', 3.2, False, 'Ingresso:in/spina 2 poli,USB-A:out/usb-a,USB-C:out/usb-c', ''),
+    ('FGCERAPL602SCH', 'ERA PLUS 600 Schuko', 14.2, False, schuko(2), ''),
+    ('FGCERAPL802SCH', 'ERA PLUS 800 Schuko', 14.2, False, schuko(2), ''),
+    ('FGCERAPL952SCH', 'ERA PLUS 950 Schuko', 14.2, False, schuko(2), ''),
+    ('FGCERAPL1202SCH', 'ERA PLUS 1200 Schuko', 14.2, False, schuko(2), ''),
+    ('FGCERAPL1602SCH', 'ERA PLUS 1600 Schuko', 14.2, False, schuko(2), ''),
+    ('FGCERAPL802UNI', 'ERA PLUS 800 Universal', 14.2, False, 'Ingresso:in/uk (bs 1363),Uscita *2:out/universale', ''),
+    ('FGCERAPL1202UNI', 'ERA PLUS 1200 Universal', 14.2, False, 'Ingresso:in/uk (bs 1363),Uscita *2:out/universale', ''),
+    ('FGCERAPL2102IEC', 'ERA PLUS 2100 IEC', 18.2, False, iec('c14', 4, ',Filtrata *2:flt/c13'), ''),
+    ('FGCERAPL2602IEC', 'ERA PLUS 2600 IEC', 18.2, False, iec('c14', 4, ',Filtrata *2:flt/c13'), ''),
+    ('FGCERAPLS1002SCH', 'ERA PLUS STRIP 1000', 10, False, schuko(4) + ',Filtrata *4:flt/schuko', ''),
+    ('FGCERAPL1202RSCH', 'ERA PLUS 1200 Rack', 8.8, True, 'Ingresso:in/c14,Uscita *5:out/schuko', 'Prese sul frontale.'),
+    ('FGCERAPL2102RSCH', 'ERA PLUS 2100 Rack', 8.8, True, 'Ingresso:in/c14,Uscita *5:out/schuko', 'Prese sul frontale.'),
+    ('FGCEXAPL1102IEC', 'EXA PLUS 1100', 28, False, iec('c14', 4, ',Filtrata *4:flt/c13'), ''),
+    ('FGCEXAPL1602IEC', 'EXA PLUS 1600', 28, False, iec('c14', 4, ',Filtrata *4:flt/c13'), ''),
+    ('FGCEXAPL2102IEC', 'EXA PLUS 2100', 28, False, iec('c14', 4, ',Filtrata *4:flt/c13'), ''),
+    ('FGCEXAPL1553IEC', 'EXA PLUS 1550', 22, False, iec('c14', 8), SLOT),
+    ('FGCEXAPL3002IEC', 'EXA PLUS 3000', 22, False, iec('c20', 8), SLOT),
+    ('FGCEXAPL4502IEC', 'EXA PLUS 4500', 31.8, False, iec('c20', 8, ',Uscita 9:out/c19'), SLOT),
+    ('FGCEDP1002CAB', 'EVO DSP PLUS CAB 1000', 22, False, iec('c14', 3), 'Conforme CEI 0-16. ' + SLOT),
+    ('FGCEDP2002CAB', 'EVO DSP PLUS CAB 2000', 22, False, iec('c14', 4), 'Conforme CEI 0-16. ' + SLOT),
+    ('FGCEDP3002CAB', 'EVO DSP PLUS CAB 3000', 31.8, False, iec('c20', 4, ',Uscita 5:out/morsetti'), 'Conforme CEI 0-16. ' + SLOT),
+    ('FGCEDP802IEC', 'EVO DSP PLUS 800', 14.5, False, iec('schuko', 4), ''),
+    ('FGCEDP1202IEC', 'EVO DSP PLUS 1200', 22, False, iec('c14', 3), SLOT),
+    ('FGCEDP2402IEC', 'EVO DSP PLUS 2400', 22, False, iec('c14', 4), SLOT),
+    ('FGCEDP3602IEC', 'EVO DSP PLUS 3600', 31.8, False, iec('c20', 4, ',Uscita 5:out/morsetti'), SLOT),
+    ('FGCEDP1202RTIEC', 'EVO DSP PLUS 1200 Rack/Tower', 8.8, True, iec('c14', 8), SLOT),
+    ('FGCEDP2402RTIEC', 'EVO DSP PLUS 2400 Rack/Tower', 8.8, True, iec('c14', 8), SLOT),
+    ('FGCEDP3602RTIEC', 'EVO DSP PLUS 3600 Rack/Tower', 8.8, True, iec('c20', 8, ',Uscita 9:out/c19'), SLOT),
+    ('FGCEDP5502MM', 'EVO DSP PLUS 5.5', 57.3, False, TERMINALS, 'La presa RJ45 sul retro è la seriale RS-232, non la rete. ' + SLOT),
+    ('FGCEDP6MM2', 'EVO DSP PLUS 6.0', 68.8, False, TERMINALS, SLOT),
+    ('FGCEDP10MM2', 'EVO DSP PLUS 10.0', 68.8, False, TERMINALS, SLOT),
+    ('FGCEDP6MMRT', 'EVO DSP PRO 6.0 Rack/Tower', 17.2, True, TERMINALS, SLOT),
+    ('FGCEDP10MMRT', 'EVO DSP PRO 10.0 Rack/Tower', 17.2, True, TERMINALS, SLOT),
+    ('FGCEDP10TTRT', 'EVO DSP PRO 10.0 TT Rack/Tower', 13, True, TERMINALS, 'Trifase/trifase. ' + SLOT),
+    ('FGCEDP20TTRT', 'EVO DSP PRO 20.0 TT Rack/Tower', 13, True, TERMINALS, 'Trifase/trifase. ' + SLOT),
+    ('FGCEDP10TM', 'EVO DSP PLUS 10.0 TM', 82.6, False, TERMINALS, 'Trifase/monofase. ' + SLOT + ' ' + ASSUMED),
+    ('FGCEDP20TM', 'EVO DSP PLUS 20.0 TM', 82.6, False, TERMINALS, 'Trifase/monofase. ' + SLOT + ' ' + ASSUMED),
+    *[(f'FGCEDP{kva}TT{suffix}', f'EVO DSP PLUS {kva}.0 TT', cm, False, TERMINALS, 'Trifase/trifase. ' + SLOT)
+      for kva, suffix, cm in [(10, '', 82.6), (20, '', 82.6), (30, '2', 100), (40, '2', 100), (60, '', 100), (80, '', 120), (100, '', 120),
+                              (120, '', 120), (180, '', 120), (200, '', 120), (240, '', 147.5), (300, '', 147.5)]],
+    *[(f'FGCEDP{kva}TMHS', f'EVO DSP PRO {kva}.0 TM Hot-Swap', 78.3, False, TERMINALS, 'Trifase/monofase. ' + SLOT + ' ' + ASSUMED) for kva in (10, 20)],
+    *[(f'FGCEDP{kva}TTHS', f'EVO DSP PRO {kva}.0 TT Hot-Swap', cm, False, TERMINALS, 'Trifase/trifase. ' + SLOT + ' ' + ASSUMED)
+      for kva, cm in [(10, 78.3), (20, 78.3), (30, 78.3), (40, 135), (60, 135), (80, 175), (100, 175)]],
+    *[(f'FGCEDPM{kva}TT{module}M', f'EVO DSP PRO MODULAR {kva} kVA', cm, False, TERMINALS,
+       f'Armadio per moduli UPS da {module} kVA, trifase. {SLOT} {ASSUMED}')
+      for kva, module, cm in [(40, 10, 57.5), (80, 20, 79.7), (120, 30, 97.6), (180, 30, 97.6), (200, 50, 160), (300, 50, 200),
+                              (600, 100, 200), (800, 100, 200), (1200, 100, 200)]],
+]
+
+ROWS += [
+    ('ups', 'Tecnoware', [model], ports, {
+        'u': int(-(-cm // 4.445)), 'mounted': mounted, 'desc': f'Codice {code}. {note}'.strip(), 'source': TECNOWARE,
+    })
+    for code, model, cm, mounted, ports, note in TECNOWARE_UPS
 ]
