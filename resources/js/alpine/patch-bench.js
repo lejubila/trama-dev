@@ -15,11 +15,24 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** Pixels the pointer must travel before a click becomes a drag. */
 const DRAG_FROM = 6;
 
+/** Remembers on this browser that the cables may overlap. */
+const OVERLAP_KEY = 'trama.bench.overlap';
+
+function storedOverlap() {
+    try {
+        return window.localStorage.getItem(OVERLAP_KEY) === '1';
+    } catch {
+        return false; // storage blocked
+    }
+}
+
 export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces = false } = {}) => ({
     cables: [],
     port: null,
     device: null,
     showAll: false,
+    /** All the cables: one lane each, or straight from port to port. */
+    separate: !storedOverlap(),
     /** Cables shown so far stay on the board, until hidden one by one. */
     keep: false,
     kept: [],
@@ -39,6 +52,14 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         if (this.$refs.bench) this._size.observe(this.$refs.bench);
 
         this.$watch('showAll', () => this.draw());
+        this.$watch('separate', (on) => {
+            try {
+                window.localStorage.setItem(OVERLAP_KEY, on ? '0' : '1');
+            } catch {
+                // Not remembered, but it works on this page.
+            }
+            this.draw();
+        });
         this.$watch('keep', (on) => {
             this.kept = on ? this.selectedCables().map((c) => c.id) : [];
             this.draw();
@@ -240,7 +261,7 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         const svg = this.$refs.lines;
         if (!svg) return;
         // Before measuring: the lanes may move the panels.
-        const routes = this.showAll ? this.lanes() : this.makeRoom({});
+        const routes = this.showAll && this.separate ? this.lanes() : this.makeRoom({});
         const origin = svg.getBoundingClientRect();
         const box = (port) => this.element(port)?.getBoundingClientRect();
         // Lines leave from the edge facing the other port, so that the
@@ -249,17 +270,18 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
 
         const lines = [];
         const selected = this.selectedCables();
-        const cables = this.visibleCables();
-        if (routes && selected.length > 0) {
+        let cables = this.visibleCables();
+        const highlight = this.showAll && selected.length > 0;
+        if (highlight) {
             // On top of the others, which fade.
-            cables.sort((a, b) => selected.includes(a) - selected.includes(b));
+            cables = [...cables].sort((a, b) => selected.includes(a) - selected.includes(b));
         }
         for (const cable of cables) {
             const [a, b] = cable.ends.map((e) => box(e.port));
             if (!a || !b) continue; // the other end is in another place
             const d = routes ? routes.get(cable.id) : this.curve(a, b, edge);
             if (!d) continue;
-            const faded = routes && selected.length > 0 && !selected.includes(cable);
+            const faded = highlight && !selected.includes(cable);
             // A dark edge keeps white and yellow cables visible on white.
             lines.push(this.path(d, '#334155', routes ? 4 : 5, faded), this.path(d, cable.color, routes ? 2.5 : 3, faded));
         }
@@ -333,7 +355,7 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         const grid = this.$refs.grid;
         this.space(grid, 'columnGap', beside ? gutter : 0);
         this.space(grid, 'paddingRight', beside ? 0 : gutter);
-        if (!this.showAll) {
+        if (!this.showAll || !this.separate) {
             grid.querySelectorAll('[data-device]').forEach((el) => {
                 this.space(el, 'marginTop', 0);
                 this.space(el, 'marginBottom', 0);

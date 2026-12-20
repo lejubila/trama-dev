@@ -11,7 +11,8 @@ descritte in `docs/PHASE_*.md`.
 - *Mantieni i cavi già mostrati*: scegliendo un'altra porta, i cavi visti prima
   restano disegnati. Un secondo clic sulla stessa porta toglie il suo.
 - *Mostra tutti i cavi* fa passare i cavi in corsie separate tra un dispositivo
-  e l'altro, così si sovrappongono il meno possibile; scegliendo una porta o un
+  e l'altro, così si sovrappongono il meno possibile; togliendo *Non sovrapporre i cavi*
+  tornano le linee dirette, e la scelta resta memorizzata nel browser. Scegliendo una porta o un
   dispositivo, i suoi cavi risaltano e gli altri sbiadiscono.
 - Se il cavo finisce su un dispositivo non mostrato, il riquadro della porta
   propone di affiancare il suo rack o locale.

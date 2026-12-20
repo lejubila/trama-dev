@@ -67,6 +67,7 @@ return [
     'bench_fiber' => 'fibra',
     'bench_rear' => 'retro',
     'bench_goes_to' => 'collegata a :port',
+    'bench_separate' => 'Non sovrapporre i cavi',
     'bench_keep' => 'Mantieni i cavi già mostrati',
     'bench_in_room' => '(locale :room)',
     'bench_elsewhere' => ':device non è tra i dispositivi mostrati.',

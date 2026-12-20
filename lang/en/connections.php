@@ -67,6 +67,7 @@ return [
     'bench_fiber' => 'fiber',
     'bench_rear' => 'rear',
     'bench_goes_to' => 'connected to :port',
+    'bench_separate' => 'Keep cables apart',
     'bench_keep' => 'Keep the cables already shown',
     'bench_in_room' => '(room :room)',
     'bench_elsewhere' => ':device is not among the devices shown.',
