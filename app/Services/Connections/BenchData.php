@@ -25,8 +25,8 @@ use Illuminate\Support\Collection;
  *
  * @phpstan-type Place array{token: string, name: string}
  * @phpstan-type Port array{id: int, name: string, label: string, kind: string, fiber: bool, rear: bool}
- * @phpstan-type Panel array{id: int, name: string, type: string, rack: string|null, columns: list<list<Port>>}
- * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null}
+ * @phpstan-type Panel array{id: int, name: string, type: string, rack: string|null, room: string|null, columns: list<list<Port>>}
+ * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null, placeName: string|null, room: string|null}
  * @phpstan-type Cable array{id: int, type: string, label: string|null, length: string|null, color: string, ends: array{End, End}}
  */
 class BenchData
@@ -35,6 +35,9 @@ class BenchData
 
     /** Colour of a cable that has none of its own. */
     private const DEFAULT_COLOR = '#64748B';
+
+    /** What describes the two ends of a cable. */
+    private const ENDS = ['fromInterface.equipment.rack.room', 'fromInterface.equipment.room', 'toInterface.equipment.rack.room', 'toInterface.equipment.room'];
 
     public function __construct(private readonly PortCompatibility $rules) {}
 
@@ -72,6 +75,12 @@ class BenchData
         };
     }
 
+    /** Through the rack first: the room stored on a racked device may lag behind. */
+    private function roomOf(Equipment $equipment): ?Room
+    {
+        return $equipment->rack->room ?? $equipment->room;
+    }
+
     /**
      * Devices of a place, as they are met from the top of each rack down,
      * then the ones outside a rack.
@@ -102,7 +111,9 @@ class BenchData
     {
         $devices = $query
             ?->with([
-                'rack:id,name',
+                'rack:id,name,room_id',
+                'rack.room:id,name',
+                'room:id,name',
                 'interfaces' => fn ($q) => $q->cableable(),
             ])
             ->get()
@@ -117,6 +128,7 @@ class BenchData
                 'name' => $e->name,
                 'type' => $e->type?->label() ?? '',
                 'rack' => $e->rack?->name,
+                'room' => $this->roomOf($e)?->name,
                 'columns' => $this->columns($e->interfaces),
             ])->values()->all(),
             'portless' => $portless->map(fn (Equipment $e): string => $e->name)->values()->all(),
@@ -134,7 +146,7 @@ class BenchData
         return Connection::query()
             ->where('status', ConnectionStatus::Active->value)
             ->where(fn (Builder $q) => $q->whereIn('from_interface_id', $portIds)->orWhereIn('to_interface_id', $portIds))
-            ->with(['fromInterface.equipment', 'toInterface.equipment'])
+            ->with(self::ENDS)
             ->orderBy('id')
             ->get()
             ->map(fn (Connection $c): array => $this->cable($c))
@@ -153,7 +165,7 @@ class BenchData
     {
         $found = Connection::query()
             ->where('status', ConnectionStatus::Active->value)
-            ->with(['fromInterface.equipment', 'toInterface.equipment'])
+            ->with(self::ENDS)
             ->findMany($ids)
             ->keyBy('id');
         $cables = array_values(array_filter(array_map(fn (int $id): ?Connection => $found->get($id), $ids)));
@@ -303,6 +315,8 @@ class BenchData
             'name' => $port === null ? '' : $port->name.($port->isRear() ? ' (rear)' : ''),
             'device' => $device?->name,
             'place' => $device !== null ? $this->placeOf($device) : null,
+            'placeName' => $device !== null ? $device->rack->name ?? $device->room->name ?? __('connections.bench_unplaced') : null,
+            'room' => $device !== null ? $this->roomOf($device)?->name : null,
         ];
     }
 }

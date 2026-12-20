@@ -43,6 +43,14 @@
         <button type="button" @click="clear()" aria-label="{{ __('common.close') }}" class="px-2 text-gray-500 hover:text-gray-800 dark:hover:text-white"><x-icon name="x-mark" class="h-4 w-4" /></button>
     </div>
     <p x-show="origin !== null" class="mt-1 text-xs text-gray-600 dark:text-slate-300">{{ __('connections.bench_pick_second') }}</p>
+    <template x-if="elsewhere">
+        <div data-elsewhere class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:bg-indigo-950 dark:text-indigo-100">
+            <span class="min-w-0 break-words" x-text="{{ \Illuminate\Support\Js::from(__('connections.bench_elsewhere')) }}.replace(':device', () => far.device)"></span>
+            <button type="button" data-beside @click="openBeside()" class="max-w-full break-words rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700"
+                    x-text="{{ \Illuminate\Support\Js::from(__('connections.bench_open_beside')) }}.replace(':place', () => far.placeName)"></button>
+            <span x-show="$wire.b">{{ __('connections.bench_replaces') }}</span>
+        </div>
+    </template>
     <template x-if="cable">
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <button type="button" x-show="canJump" data-jump @click="jump()" class="text-indigo-600 hover:underline dark:text-indigo-300">{{ __('connections.bench_jump') }}</button>

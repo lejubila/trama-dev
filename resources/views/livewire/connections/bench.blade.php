@@ -26,6 +26,9 @@
             <label class="flex items-center gap-2 py-2 text-sm text-gray-700 dark:text-slate-300">
                 <input type="checkbox" x-model="showAll" class="rounded border-gray-300 text-indigo-600" /> {{ __('connections.bench_show_all') }}
             </label>
+            <label class="flex items-center gap-2 py-2 text-sm text-gray-700 dark:text-slate-300">
+                <input type="checkbox" data-keep x-model="keep" :disabled="showAll" class="rounded border-gray-300 text-indigo-600 disabled:opacity-40" /> {{ __('connections.bench_keep') }}
+            </label>
         </div>
 
         <div data-guide="connections.board">

@@ -11,14 +11,14 @@
     <button type="button" @click="pickDevice({{ $panel['id'] }})" :aria-pressed="device === {{ $panel['id'] }}" title="{{ __('connections.bench_device_cables') }}"
             :class="device === {{ $panel['id'] }} && 'text-indigo-700 dark:text-indigo-300'"
             class="mb-2 block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline dark:text-slate-100">
-        {{ $panel['name'] }} <span class="text-xs font-normal text-gray-500 dark:text-slate-400">{{ $panel['type'] }}@if ($panel['rack']) · {{ $panel['rack'] }}@endif</span>
+        {{ $panel['name'] }} <span class="text-xs font-normal text-gray-500 dark:text-slate-400">{{ $panel['type'] }}@if ($panel['rack']) · {{ $panel['rack'] }}@endif @if ($panel['room']) · {{ $panel['room'] }}@endif</span>
     </button>
     <div class="flex flex-wrap gap-1">
         @foreach ($panel['columns'] as $column)
             <div class="flex flex-col gap-1">
                 @foreach ($column as $port)
                     @php($cable = $busy[$port['id']] ?? null)
-                    @php($title = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').' — '.($cable ? __('connections.bench_goes_to', ['port' => ($cable['to']['device'] ?? '?').' · '.$cable['to']['name']]) : __('connections.bench_free')))
+                    @php($title = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').' — '.($cable ? __('connections.bench_goes_to', ['port' => ($cable['to']['device'] ?? '?').' · '.$cable['to']['name']]).($cable['to']['room'] !== null ? ' '.__('connections.bench_in_room', ['room' => $cable['to']['room']]) : '') : __('connections.bench_free')))
                     <button type="button" data-port="{{ $port['id'] }}" data-kind="{{ $port['kind'] }}" tabindex="{{ $loop->first && $loop->parent->first ? 0 : -1 }}" title="{{ $title }}" aria-label="{{ $title }}" @click="pick({{ $port['id'] }})" :aria-pressed="port === {{ $port['id'] }}"
                             :class="{ 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-800': port === {{ $port['id'] }}, 'opacity-30': dimmed($el) }"
                             @class([

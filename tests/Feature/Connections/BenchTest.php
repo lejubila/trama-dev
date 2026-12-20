@@ -109,6 +109,24 @@ it('shows where a cable goes, also outside the bench', function (): void {
     expect(Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])->viewData('cables'))->toBe([]);
 });
 
+it('names the room of each device and of the other end of a cable', function (): void {
+    $s = benchScene();
+    $room = Room::factory()->create(['site_id' => $s['room']->site_id, 'name' => 'Magazzino']);
+    $rack = Rack::factory()->create(['room_id' => $room->getKey(), 'name' => 'R9']);
+    // The room stored on a racked device may be out of date: the rack decides.
+    $far = Equipment::factory()->create(['name' => 'FAR', 'rack_id' => $rack->getKey(), 'room_id' => $s['room']->getKey()]);
+    app(ConnectionService::class)->connect(benchPort($s['sw'], 'p1'), benchPort($far, 'eth0'), ['cable_type' => 'utp_cat6']);
+
+    $bench = Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])
+        ->assertSee('FAR · eth0 '.__('connections.bench_in_room', ['room' => 'Magazzino']));
+
+    expect($bench->viewData('cables')[0]['ends'][1])->toMatchArray(['place' => "rack-{$rack->getKey()}", 'placeName' => 'R9', 'room' => 'Magazzino'])
+        ->and(array_column($bench->viewData('sides')['a']['panels'], 'room'))->toBe(['CED', 'CED'])
+        ->and($bench->set('b', "rack-{$rack->getKey()}")->viewData('sides')['b']['panels'][0])->toMatchArray(['rack' => 'R9', 'room' => 'Magazzino']);
+    $bench->set('b', "room-{$s['room']->getKey()}");
+    expect($bench->viewData('sides')['b']['panels'][0])->toMatchArray(['name' => 'WO', 'rack' => null, 'room' => 'CED']);
+});
+
 it('opens on the place of a device', function (): void {
     $s = benchScene();
 

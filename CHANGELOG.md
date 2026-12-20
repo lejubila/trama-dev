@@ -4,6 +4,17 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
+## [Non rilasciato]
+
+### Banco di cablaggio
+
+- *Mantieni i cavi già mostrati*: scegliendo un'altra porta, i cavi visti prima
+  restano disegnati. Un secondo clic sulla stessa porta toglie il suo.
+- Se il cavo finisce su un dispositivo non mostrato, il riquadro della porta
+  propone di affiancare il suo rack o locale.
+- Il locale compare accanto al nome di ogni dispositivo e, nel riquadro della
+  porta, accanto all'altro estremo del cavo.
+
 ## [1.2.0] — 2026-12-19
 
 ### Cablaggio visuale (FASE 10)

@@ -18,6 +18,9 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
     port: null,
     device: null,
     showAll: false,
+    /** Cables shown so far stay on the board, until hidden one by one. */
+    keep: false,
+    kept: [],
     portName: '',
 
     init() {
@@ -34,6 +37,10 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         if (this.$refs.bench) this._size.observe(this.$refs.bench);
 
         this.$watch('showAll', () => this.draw());
+        this.$watch('keep', (on) => {
+            this.kept = on ? this.selectedCables().map((c) => c.id) : [];
+            this.draw();
+        });
         this.$nextTick(() => {
             this.draw();
             if (focusDevice !== null) {
@@ -51,10 +58,8 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
     refresh() {
         this.cables = JSON.parse(this.$root.dataset.cables);
         this.$nextTick(() => {
-            if (this._jumpTo != null && this.element(this._jumpTo)) this.show(this._jumpTo);
-            else if (this.port !== null && !this.element(this.port)) this.clear();
+            if (this.port !== null && !this.element(this.port)) this.clear();
             else if (this.port !== null) this.portName = this.element(this.port).getAttribute('aria-label');
-            this._jumpTo = null;
             this.draw();
         });
     },
@@ -66,7 +71,7 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
     /** A port was clicked: the second free one in a row makes a cable. */
     pick(port) {
         if (this._dropped) return; // the click that ends a drag
-        if (this.port === port) return this.clear();
+        if (this.port === port) return this.hide();
         if (this.origin !== null && this.free(port)) return this.$wire.connect(this.origin, port);
         this.select(port);
     },
@@ -75,14 +80,27 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         this.port = port;
         this.device = null;
         this.portName = this.element(port).getAttribute('aria-label');
+        this.remember();
         this.draw();
     },
 
     pickDevice(device) {
-        const same = this.device === device;
-        this.clear();
-        if (!same) this.device = device;
+        if (this.device === device) return this.hide();
+        this.port = null;
+        this.device = device;
+        this.remember();
         this.draw();
+    },
+
+    remember() {
+        if (this.keep) this.kept = [...new Set([...this.kept, ...this.selectedCables().map((c) => c.id)])];
+    },
+
+    /** A second click on the same port or device takes its cables off. */
+    hide() {
+        const gone = this.selectedCables().map((c) => c.id);
+        this.kept = this.kept.filter((id) => !gone.includes(id));
+        this.clear();
     },
 
     clear() {
@@ -174,7 +192,12 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
     },
 
     get canJump() {
-        return this.far.place && (canOpenPlaces || this.element(this.far.port) !== null);
+        return this.far.port !== undefined && this.element(this.far.port) !== null;
+    },
+
+    /** The cable ends in a rack or room that could be opened beside this one. */
+    get elsewhere() {
+        return canOpenPlaces && Boolean(this.far.place) && !this.canJump;
     },
 
     get cableText() {
@@ -188,16 +211,23 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         this.element(port).focus({ preventScroll: true });
     },
 
-    /** Goes to the other end; if it is elsewhere, opens its place on side B. */
     jump() {
-        const { port, place } = this.far;
-        if (this.element(port)) return this.show(port);
-        this._jumpTo = port;
-        this.$wire.set('b', place);
+        this.show(this.far.port);
+    },
+
+    /** The port stays selected: its line appears with the other end. */
+    openBeside() {
+        this.$wire.set('b', this.far.place);
     },
 
     visibleCables() {
         if (this.showAll) return this.cables;
+        const selected = this.selectedCables();
+        return this.cables.filter((c) => selected.includes(c) || this.kept.includes(c.id));
+    },
+
+    /** Cables of the selected port or device. */
+    selectedCables() {
         if (this.port !== null) return this.cable ? [this.cable] : [];
         if (this.device === null) return [];
         const panel = this.$root.querySelector(`[data-device="${this.device}"]`);
