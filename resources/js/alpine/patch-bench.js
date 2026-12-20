@@ -8,6 +8,8 @@
  * The cables come from the root element's data-cables attribute, read again
  * after every Livewire update.
  */
+import { plan, roomFor, trace } from './cable-routes';
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** Pixels the pointer must travel before a click becomes a drag. */
@@ -237,6 +239,8 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
     draw() {
         const svg = this.$refs.lines;
         if (!svg) return;
+        // Before measuring: the lanes may move the panels.
+        const routes = this.showAll ? this.lanes() : this.makeRoom({});
         const origin = svg.getBoundingClientRect();
         const box = (port) => this.element(port)?.getBoundingClientRect();
         // Lines leave from the edge facing the other port, so that the
@@ -244,17 +248,20 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         const edge = (r, down) => [r.x + r.width / 2 - origin.x, (down ? r.bottom : r.top) - origin.y];
 
         const lines = [];
-        for (const cable of this.visibleCables()) {
+        const selected = this.selectedCables();
+        const cables = this.visibleCables();
+        if (routes && selected.length > 0) {
+            // On top of the others, which fade.
+            cables.sort((a, b) => selected.includes(a) - selected.includes(b));
+        }
+        for (const cable of cables) {
             const [a, b] = cable.ends.map((e) => box(e.port));
             if (!a || !b) continue; // the other end is in another place
-            const fromDown = b.top >= a.top;
-            const toDown = a.top >= b.top;
-            const from = edge(a, fromDown);
-            const to = edge(b, toDown);
-            const bend = 16 + Math.abs(to[0] - from[0]) / 8;
-            const d = `M${from} C${from[0]},${from[1] + (fromDown ? bend : -bend)} ${to[0]},${to[1] + (toDown ? bend : -bend)} ${to}`;
+            const d = routes ? routes.get(cable.id) : this.curve(a, b, edge);
+            if (!d) continue;
+            const faded = routes && selected.length > 0 && !selected.includes(cable);
             // A dark edge keeps white and yellow cables visible on white.
-            lines.push(this.path(d, '#334155', 5), this.path(d, cable.color, 3));
+            lines.push(this.path(d, '#334155', routes ? 4 : 5, faded), this.path(d, cable.color, routes ? 2.5 : 3, faded));
         }
         if (this._drag?.moving) {
             const a = box(this._drag.port);
@@ -264,13 +271,85 @@ export default ({ device: focusDevice = null, canConnect = false, canOpenPlaces 
         svg.replaceChildren(...lines);
     },
 
-    path(d, color, width) {
+    curve(a, b, edge) {
+        const fromDown = b.top >= a.top;
+        const toDown = a.top >= b.top;
+        const from = edge(a, fromDown);
+        const to = edge(b, toDown);
+        const bend = 16 + Math.abs(to[0] - from[0]) / 8;
+        return `M${from} C${from[0]},${from[1] + (fromDown ? bend : -bend)} ${to[0]},${to[1] + (toDown ? bend : -bend)} ${to}`;
+    },
+
+    /** Devices and ports as they are on screen, relative to the lines. */
+    measure() {
+        const origin = this.$refs.lines.getBoundingClientRect();
+        const rect = (el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left - origin.left, right: r.right - origin.left, top: r.top - origin.top, bottom: r.bottom - origin.top };
+        };
+        const panels = [];
+        const ports = new Map();
+        const groups = [...this.$refs.grid.children];
+        const beside = groups.length > 1 && rect(groups[1]).left >= rect(groups[0]).right;
+        groups.forEach((group, i) => group.querySelectorAll('[data-device]').forEach((el) => {
+            const id = panels.push({ id: panels.length, el, column: beside ? i : 0, ...rect(el) }) - 1;
+            el.querySelectorAll('[data-port]').forEach((p) => ports.set(Number(p.dataset.port), { panel: id, ...rect(p) }));
+        }));
+        // Where cables to a device further away go up and down.
+        const gutter = beside
+            ? { left: rect(groups[0]).right, right: rect(groups[1]).left }
+            : { left: Math.max(0, ...groups.map((g) => rect(g).right)), right: origin.width };
+        return { panels, ports, gutter, beside };
+    },
+
+    /** Every cable in a lane of its own: cable id => path data. */
+    lanes() {
+        const first = this.measure();
+        // Counted before drawing, or making room would change the count.
+        const far = plan(this.cables, first.ports, first.panels, 0).far;
+        const most = first.beside ? 96 : Math.min(96, this.$refs.grid.clientWidth * 0.12);
+        this.makeRoom({ gutter: far === 0 ? 0 : Math.min(most, Math.max(24, far * 5 + 8)), beside: first.beside });
+
+        const wide = this.measure();
+        const routes = plan(this.cables, wide.ports, wide.panels, wide.gutter.left);
+        const rows = {};
+        for (const { el, column } of wide.panels) (rows[column] ??= []).push(el);
+        for (const [column, els] of Object.entries(rows)) {
+            els.forEach((el, i) => this.space(el, 'marginTop', Math.max(i === 0 ? 0 : 12, roomFor(routes.gaps[`${column}:${i}`]?.lanes ?? 0))));
+            this.space(els.at(-1), 'marginBottom', roomFor(routes.gaps[`${column}:${els.length}`]?.lanes ?? 0));
+        }
+
+        const last = this.measure();
+        return trace(routes, last.ports, last.panels, last.gutter);
+    },
+
+    space(el, property, px) {
+        const value = px === 0 ? '' : `${px}px`;
+        if (el.style[property] !== value) el.style[property] = value;
+    },
+
+    /** Width of the gutter; without it, back to the layout of the page. */
+    makeRoom({ gutter = 0, beside = false }) {
+        const grid = this.$refs.grid;
+        this.space(grid, 'columnGap', beside ? gutter : 0);
+        this.space(grid, 'paddingRight', beside ? 0 : gutter);
+        if (!this.showAll) {
+            grid.querySelectorAll('[data-device]').forEach((el) => {
+                this.space(el, 'marginTop', 0);
+                this.space(el, 'marginBottom', 0);
+            });
+        }
+        return null;
+    },
+
+    path(d, color, width, faded = false) {
         const path = document.createElementNS(SVG, 'path');
         path.setAttribute('d', d);
         path.setAttribute('fill', 'none');
         path.setAttribute('stroke', color);
         path.setAttribute('stroke-width', width);
         path.setAttribute('stroke-linecap', 'round');
+        if (faded) path.setAttribute('opacity', 0.15);
         return path;
     },
 });

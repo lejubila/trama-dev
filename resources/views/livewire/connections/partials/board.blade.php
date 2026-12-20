@@ -10,7 +10,7 @@
 @if ($canConnect)<p class="mb-3 text-sm text-gray-600 dark:text-slate-300">{{ __('connections.bench_how') }}</p>@endif
 
 <div x-ref="bench" @pointerdown="grab($event)" @pointermove.window="drag($event)" @pointerup.window="drop($event)" @pointercancel.window="drop(null)" @keydown="walk($event)" class="relative select-none">
-    <div @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-2' => count($sides) > 1])>
+    <div x-ref="grid" @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-2' => count($sides) > 1])>
         @foreach ($sides as $side => $content)
             <div wire:key="side-{{ $side }}" class="min-w-0 space-y-3">
                 @foreach ($content['panels'] as $panel)
