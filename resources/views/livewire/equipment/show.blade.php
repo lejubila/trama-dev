@@ -5,7 +5,9 @@
             <a href="{{ route('equipment.index', ['edit' => $equipment->id]) }}" wire:navigate class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('common.edit_link') }}</a>
         @endcan
         @can('create', App\Models\EquipmentTemplate::class)
-            <button type="button" wire:click="openSaveAsTemplate" class="text-sm text-indigo-700 hover:text-indigo-900">{{ __('templates.save_as_template') }}</button>
+            <button type="button" wire:click="openSaveAsTemplate" data-save-template class="inline-flex items-center gap-x-1.5 whitespace-nowrap rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                <x-icon name="server-stack" class="h-4 w-4" /> {{ __('templates.save_as_template') }}
+            </button>
         @endcan
     </x-page-header>
 

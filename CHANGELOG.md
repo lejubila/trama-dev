@@ -6,6 +6,11 @@ descritte in `docs/PHASE_*.md`.
 
 ## [Non rilasciato]
 
+### Dispositivi
+
+- Nella scheda del dispositivo *Salva come template* è un pulsante con icona,
+  così non si confonde con il link *Modifica* accanto.
+
 ### Banco di cablaggio
 
 - *Mantieni i cavi già mostrati*: scegliendo un'altra porta, i cavi visti prima
