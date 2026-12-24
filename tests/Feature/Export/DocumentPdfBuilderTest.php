@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Interfaces\CreateKeystonePair;
 use App\Enums\EquipmentType;
+use App\Models\Connection;
 use App\Models\Document;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
@@ -371,19 +372,23 @@ function documentHtml(Document $doc): string
     return $builder->html;
 }
 
-it('lists ports in natural order, telling the front of a keystone from its rear', function (): void {
+it('lists ports in natural order, with the front and rear cables of a keystone on one row', function (): void {
     TenantContext::setId(Tenant::factory()->create()->getKey());
     $room = Room::factory()->create(['site_id' => Site::factory()->create()->getKey()]);
     $device = fn (string $name, EquipmentType $type) => Equipment::factory()->create(['name' => $name, 'type' => $type, 'rack_id' => null, 'room_id' => $room->getKey()]);
     $panel = $device('PP', EquipmentType::PatchPanel);
     foreach (['P10', 'P2'] as $name) {
-        [$front] = app(CreateKeystonePair::class)->execute($panel, ['name' => $name]);
+        [$front, $rear] = app(CreateKeystonePair::class)->execute($panel, ['name' => $name]);
     }
     // Updated rows may come back last from the database.
     $front->update(['description' => 'x']);
     $switch = $device('SW', EquipmentType::Switch);
     foreach (['eth10', 'eth9'] as $name) {
         NetworkInterface::factory()->ethernet()->create(['equipment_id' => $switch->getKey(), 'name' => $name, 'index' => 0]);
+    }
+    $ports = $switch->interfaces()->pluck('id', 'name');
+    foreach ([[$front, 'eth9'], [$rear, 'eth10']] as [$half, $name]) {
+        Connection::factory()->create(['from_interface_id' => $half->getKey(), 'to_interface_id' => $ports[$name], 'cable_type' => 'utp_cat6']);
     }
 
     $html = documentHtml(Document::factory()->create(['parameters' => ['sections' => [
@@ -392,12 +397,19 @@ it('lists ports in natural order, telling the front of a keystone from its rear'
         'equipment' => ['enabled' => true, 'ids' => [$panel->getKey(), $switch->getKey()]],
     ]]]));
 
-    preg_match_all('#<tr class="(port-rear)?">\s*<td><strong>(.+?)</strong></td>\s*<td>(.+?)</td>#', $html, $rows, PREG_SET_ORDER);
-    expect(array_map(fn (array $r): array => [$r[2], $r[1] !== ''], $rows))->toBe([
-        ['P2', false], ['P2', true], ['P10', false], ['P10', true], ['eth9', false], ['eth10', false],
-    ])
-        ->and(array_column(array_slice($rows, 0, 2), 3))->toBe(['Fronte', 'Retro'])
-        ->and(substr_count($html, '>Lato</th>'))->toBe(1);
+    preg_match_all('#<tr>\s*<td><strong>(.+?)</strong></td>(.+?)</tr>#s', $html, $rows, PREG_SET_ORDER);
+    $cells = fn (string $row): array => array_map(
+        fn (string $cell): string => trim((string) preg_replace('/\s+/', ' ', strip_tags($cell))),
+        array_slice(preg_split('#</td>#', $row, -1, PREG_SPLIT_NO_EMPTY), 0, -1),
+    );
+
+    expect(array_column($rows, 1))->toBe(['P2', 'P10', 'eth9', 'eth10'])
+        ->and(array_slice($cells($rows[0][2]), -2))->toBe(['SW / eth9 (utp_cat6)', 'SW / eth10 (utp_cat6)'])
+        ->and(array_slice($cells($rows[1][2]), -2))->toBe(['—', '—'])
+        ->and(array_slice($cells($rows[2][2]), -1))->toBe(['PP / P2 (utp_cat6)'])
+        ->and(substr_count($html, '<td class="port-rear">'))->toBe(2)
+        ->and(substr_count($html, '>Connessione retro</th>'))->toBe(1)
+        ->and($html)->toContain('Porte (2)')->not->toContain('Porte (4)');
 });
 
 it('starts every room on a new page and repeats the section title on each page', function (): void {

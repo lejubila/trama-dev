@@ -6,6 +6,7 @@ namespace App\Services\Export;
 
 use App\Models\Document;
 use App\Models\Equipment;
+use App\Models\NetworkInterface;
 use App\Models\Rack;
 use App\Models\Room;
 use App\Models\Site;
@@ -225,7 +226,7 @@ class DocumentPdfBuilder
         $portsExcluded = array_flip(array_map('intval', $sections['equipment']['ports_excluded'] ?? []));
         $equipment->each(function ($eq) use ($portsExcluded): void {
             $eq->report_ports = ! isset($portsExcluded[$eq->getKey()]);
-            $eq->setRelation('interfaces', $eq->interfaces->sort(PortLabels::comparePorts(...))->values());
+            $eq->port_rows = $this->portRows($eq->interfaces);
         });
 
         // The collections arrive already ordered (loadData sorted them by the
@@ -272,6 +273,30 @@ class DocumentPdfBuilder
                 'rooms' => $siteRooms,
             ];
         })->values();
+    }
+
+    /**
+     * One row per physical port, in natural order: the two halves of a
+     * keystone share a row. A port without sides counts as a front.
+     *
+     * @param  Collection<int, NetworkInterface>  $interfaces
+     * @return list<array{front: NetworkInterface|null, rear: NetworkInterface|null}>
+     */
+    private function portRows(Collection $interfaces): array
+    {
+        $byId = $interfaces->keyBy('id');
+
+        $rows = [];
+        foreach ($interfaces->sort(PortLabels::comparePorts(...)) as $port) {
+            $pair = $port->paired_interface_id !== null ? $byId->get($port->paired_interface_id) : null;
+            if (! $port->isRear()) {
+                $rows[] = ['front' => $port, 'rear' => $pair];
+            } elseif ($pair === null) {
+                $rows[] = ['front' => null, 'rear' => $port];
+            }
+        }
+
+        return $rows;
     }
 
     /**

@@ -88,7 +88,8 @@
         table.data th, table.data td { border: 0.5pt solid #cbd5e1; padding: 3pt 5pt; text-align: left; vertical-align: top; }
         table.data th { background: #f1f5f9; font-weight: 600; color: #334155; }
         table.data tr { break-inside: avoid; page-break-inside: avoid; }
-        table.data tr.port-rear td { background: #e4e9fb; }
+        table.data td.port-rear { background: #e4e9fb; }
+        table.data th.port-rear { background: #cfd8f7; }
         table.data.ports-dense { font-size: 8.5pt; }
         table.data.ports-comfy { font-size: 9pt; }
         table.data.compact { font-size: 8.5pt; }

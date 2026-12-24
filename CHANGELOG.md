@@ -4,6 +4,14 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
+## [Non rilasciato]
+
+### Documentazione PDF
+
+- Le porte keystone di patch panel e prese a muro occupano una sola riga, con
+  le colonne *Connessione fronte* e *Connessione retro*; quella del retro ha
+  uno sfondo diverso. Sostituisce la colonna *Lato*.
+
 ## [1.2.1] — 2026-12-24
 
 ### Documentazione PDF

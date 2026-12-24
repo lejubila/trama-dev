@@ -50,6 +50,9 @@
         if ($iface->vlan_default !== null) $bits[] = (string) $iface->vlan_default;
         return $bits === [] ? '' : implode(' ', $bits);
     };
+
+    // The halves of a keystone nearly always agree: say it once.
+    $both = fn (array $row, callable $value): string => collect($row)->filter()->map($value)->filter()->unique()->implode(' / ') ?: '—';
 @endphp
 
 <h4>{{ $heading }}</h4>
@@ -74,10 +77,12 @@
 
         // Per-device: drop VLAN and IP columns when ALL interfaces leave them empty.
         $showVlan = $interfaces->contains(fn ($i) => $vlanLabel($i) !== '');
-        $showSide = in_array($eq->type, [\App\Enums\EquipmentType::PatchPanel, \App\Enums\EquipmentType::WallOutlet], true);
         $showIp   = $interfaces->contains(fn ($i) => ! empty($i->ip_address));
 
-        $portCount = $interfaces->count();
+        $portRows = $eq->port_rows ?? [];
+        $hasRear = collect($portRows)->contains(fn (array $row): bool => $row['rear'] !== null);
+        $portCount = count($portRows);
+        $cableWidth = $hasRear && ! $showVlan && ! $showIp ? 28 : 22;
         $portsTableClass = $portCount > 12 ? 'data ports-dense' : 'data ports-comfy';
     @endphp
     <div class="device-block">
@@ -118,34 +123,32 @@
                 <thead>
                     <tr>
                         <th style="width:12%">{{ __('exports.port') }}</th>
-                        @if ($showSide)<th style="width:9%">{{ __('exports.side') }}</th>@endif
                         <th>{{ __('exports.specs') }}</th>
                         @if ($showVlan)<th style="width:10%">VLAN</th>@endif
                         @if ($showIp)<th style="width:14%">IP</th>@endif
                         <th style="width:8%">{{ __('exports.status') }}</th>
-                        <th style="width:22%">{{ __('exports.connected_to') }}</th>
+                        <th style="width:{{ $cableWidth }}%">{{ $hasRear ? __('exports.front_connection') : __('exports.connected_to') }}</th>
+                        @if ($hasRear)<th class="port-rear" style="width:{{ $cableWidth }}%">{{ __('exports.rear_connection') }}</th>@endif
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($interfaces as $iface)
-                        @php
-                            $conn = $connectionFor($iface);
-                            $vlan = $vlanLabel($iface);
-                        @endphp
-                        <tr @class(['port-rear' => $iface->isRear()])>
-                            <td><strong>{{ $iface->name }}</strong></td>
-                            @if ($showSide)<td>{{ $iface->side ? __('exports.side_'.$iface->side->value) : '—' }}</td>@endif
-                            <td>{{ $describeIface($iface) }}</td>
-                            @if ($showVlan)<td>{{ $vlan !== '' ? $vlan : '—' }}</td>@endif
-                            @if ($showIp)<td>{{ $iface->ip_address ?? '—' }}</td>@endif
-                            <td>{{ $iface->status?->value ?? '—' }}</td>
-                            <td>
-                                @if ($conn)
-                                    {{ $conn['label'] }}@if ($conn['cable']) <span class="muted small">({{ $conn['cable'] }})</span>@endif
-                                @else
-                                    —
-                                @endif
-                            </td>
+                    @foreach ($portRows as $row)
+                        <tr>
+                            <td><strong>{{ ($row['front'] ?? $row['rear'])->name }}</strong></td>
+                            <td>{{ $both($row, $describeIface) }}</td>
+                            @if ($showVlan)<td>{{ $both($row, $vlanLabel) }}</td>@endif
+                            @if ($showIp)<td>{{ $both($row, fn ($i) => $i->ip_address) }}</td>@endif
+                            <td>{{ $both($row, fn ($i) => $i->status?->value) }}</td>
+                            @foreach ($hasRear ? ['front', 'rear'] : ['front'] as $side)
+                                @php($conn = $row[$side] ? $connectionFor($row[$side]) : null)
+                                <td @class(['port-rear' => $side === 'rear'])>
+                                    @if ($conn)
+                                        {{ $conn['label'] }}@if ($conn['cable']) <span class="muted small">({{ $conn['cable'] }})</span>@endif
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                            @endforeach
                         </tr>
                     @endforeach
                 </tbody>
