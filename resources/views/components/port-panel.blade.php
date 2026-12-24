@@ -18,7 +18,7 @@
             <div class="flex flex-col gap-1">
                 @foreach ($column as $port)
                     @php($cable = $busy[$port['id']] ?? null)
-                    @php($title = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').' — '.($cable ? __('connections.bench_goes_to', ['port' => ($cable['to']['device'] ?? '?').' · '.$cable['to']['name']]).($cable['to']['room'] !== null ? ' '.__('connections.bench_in_room', ['room' => $cable['to']['room']]) : '') : __('connections.bench_free')))
+                    @php($title = \App\Services\Connections\BenchData::portTitle($panel, $port, $cable))
                     <button type="button" data-port="{{ $port['id'] }}" data-kind="{{ $port['kind'] }}" tabindex="{{ $loop->first && $loop->parent->first ? 0 : -1 }}" title="{{ $title }}" aria-label="{{ $title }}" @click="pick({{ $port['id'] }})" :aria-pressed="port === {{ $port['id'] }}"
                             :class="{ 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-800': port === {{ $port['id'] }}, 'opacity-30': dimmed($el) }"
                             @class([

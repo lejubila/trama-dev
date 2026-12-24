@@ -24,9 +24,9 @@ use Illuminate\Support\Collection;
  * them) or "none" (devices without a position).
  *
  * @phpstan-type Place array{token: string, name: string}
- * @phpstan-type Port array{id: int, name: string, label: string, kind: string, fiber: bool, rear: bool}
+ * @phpstan-type Port array{id: int, name: string, label: string, kind: string, fiber: bool, rear: bool, ip: string|null}
  * @phpstan-type Panel array{id: int, name: string, type: string, rack: string|null, room: string|null, columns: list<list<Port>>}
- * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null, placeName: string|null, room: string|null}
+ * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null, placeName: string|null, room: string|null, ip: string|null}
  * @phpstan-type Cable array{id: int, type: string, label: string|null, length: string|null, color: string, ends: array{End, End}}
  */
 class BenchData
@@ -129,7 +129,7 @@ class BenchData
                 'type' => $e->type?->label() ?? '',
                 'rack' => $e->rack?->name,
                 'room' => $this->roomOf($e)?->name,
-                'columns' => $this->columns($e->interfaces),
+                'columns' => $this->columns($e->interfaces, $e),
             ])->values()->all(),
             'portless' => $portless->map(fn (Equipment $e): string => $e->name)->values()->all(),
         ];
@@ -273,7 +273,7 @@ class BenchData
      * @param  Collection<int, NetworkInterface>  $interfaces
      * @return list<list<Port>>
      */
-    private function columns(Collection $interfaces): array
+    private function columns(Collection $interfaces, Equipment $device): array
     {
         /** @var list<string> $names */
         $names = $interfaces->pluck('name')->unique()->values()->all();
@@ -285,6 +285,7 @@ class BenchData
             'kind' => $this->rules->kind($if),
             'fiber' => $if->media === InterfaceMedia::Fiber,
             'rear' => $if->isRear(),
+            'ip' => $this->ip($if, $device),
         ];
 
         $byId = $interfaces->keyBy('id');
@@ -317,6 +318,37 @@ class BenchData
             'place' => $device !== null ? $this->placeOf($device) : null,
             'placeName' => $device !== null ? $device->rack->name ?? $device->room->name ?? __('connections.bench_unplaced') : null,
             'room' => $device !== null ? $this->roomOf($device)?->name : null,
+            'ip' => $this->ip($port, $device),
         ];
+    }
+
+    /** Address of the port, then the device's management address if it differs. */
+    private function ip(?NetworkInterface $port, ?Equipment $device): ?string
+    {
+        $ips = array_unique(array_filter([$port?->ip_address, $device?->management_ip], fn ($ip): bool => is_string($ip) && $ip !== ''));
+
+        return $ips === [] ? null : 'IP '.implode(' / ', $ips);
+    }
+
+    /**
+     * What a port says when pointed at or chosen: where it is, its address
+     * and where its cable goes.
+     *
+     * @param  Panel  $panel
+     * @param  Port  $port
+     * @param  array{color: string, to: End}|null  $cable
+     */
+    public static function portTitle(array $panel, array $port, ?array $cable): string
+    {
+        $here = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').($port['ip'] !== null ? " ({$port['ip']})" : '');
+        if ($cable === null) {
+            return $here.' — '.__('connections.bench_free');
+        }
+
+        $to = $cable['to'];
+        $there = ($to['device'] ?? '?').' · '.$to['name'].($to['ip'] !== null ? " ({$to['ip']})" : '');
+
+        return $here.' — '.__('connections.bench_goes_to', ['port' => $there])
+            .($to['room'] !== null ? ' '.__('connections.bench_in_room', ['room' => $to['room']]) : '');
     }
 }

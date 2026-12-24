@@ -109,6 +109,22 @@ it('shows where a cable goes, also outside the bench', function (): void {
     expect(Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])->viewData('cables'))->toBe([]);
 });
 
+it('shows the addresses of a port and of the other end of its cable', function (): void {
+    $s = benchScene();
+    $s['sw']->update(['management_ip' => '10.0.0.2']);
+    $far = Equipment::factory()->create(['name' => 'FW', 'rack_id' => null, 'management_ip' => '10.0.0.1']);
+    app(ConnectionService::class)->connect(
+        benchPort($s['sw'], 'p1', ['ip_address' => '192.168.1.2/24']),
+        benchPort($far, 'eth0', ['ip_address' => '10.0.0.1']),
+        ['cable_type' => 'utp_cat6'],
+    );
+    benchPort($s['sw'], 'p2');
+
+    Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])
+        ->assertSee('SW · p1 (IP 192.168.1.2/24 / 10.0.0.2) — '.__('connections.bench_goes_to', ['port' => 'FW · eth0 (IP 10.0.0.1)']))
+        ->assertSee('SW · p2 (IP 10.0.0.2) — '.__('connections.bench_free'));
+});
+
 it('names the room of each device and of the other end of a cable', function (): void {
     $s = benchScene();
     $room = Room::factory()->create(['site_id' => $s['room']->site_id, 'name' => 'Magazzino']);
