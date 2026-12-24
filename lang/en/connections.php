@@ -62,6 +62,7 @@ return [
     'bench_empty_b' => 'No other devices with ports to cable.',
     'bench_portless' => 'Without ports to cable: :names',
     'bench_device_cables' => 'Show the cables of this device',
+    'bench_open_device' => 'Open :device in another tab',
     'bench_free' => 'free',
     'bench_busy' => 'in use',
     'bench_fiber' => 'fiber',

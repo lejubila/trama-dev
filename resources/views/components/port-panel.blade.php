@@ -8,11 +8,17 @@
     'border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-800' => ! $beside,
     'border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950' => $beside,
 ]) }}>
-    <button type="button" @click="pickDevice({{ $panel['id'] }})" :aria-pressed="device === {{ $panel['id'] }}" title="{{ __('connections.bench_device_cables') }}"
-            :class="device === {{ $panel['id'] }} && 'text-indigo-700 dark:text-indigo-300'"
-            class="mb-2 block max-w-full truncate text-left text-sm font-semibold text-gray-900 hover:underline dark:text-slate-100">
-        {{ $panel['name'] }} <span class="text-xs font-normal text-gray-500 dark:text-slate-400">{{ $panel['type'] }}@if ($panel['rack']) · {{ $panel['rack'] }}@endif @if ($panel['room']) · {{ $panel['room'] }}@endif</span>
-    </button>
+    <div class="mb-2 flex items-center gap-1.5">
+        <button type="button" @click="pickDevice({{ $panel['id'] }})" :aria-pressed="device === {{ $panel['id'] }}" title="{{ __('connections.bench_device_cables') }}"
+                :class="device === {{ $panel['id'] }} && 'text-indigo-700 dark:text-indigo-300'"
+                class="min-w-0 truncate text-left text-sm font-semibold text-gray-900 hover:underline dark:text-slate-100">
+            {{ $panel['name'] }} <span class="text-xs font-normal text-gray-500 dark:text-slate-400">{{ $panel['type'] }}@if ($panel['rack']) · {{ $panel['rack'] }}@endif @if ($panel['room']) · {{ $panel['room'] }}@endif</span>
+        </button>
+        <a href="{{ route('equipment.show', $panel['id']) }}" target="_blank" rel="noopener" data-open-device title="{{ __('connections.bench_open_device', ['device' => $panel['name']]) }}" aria-label="{{ __('connections.bench_open_device', ['device' => $panel['name']]) }}"
+           class="shrink-0 rounded p-1 text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-slate-700">
+            <x-icon name="arrow-top-right-on-square" class="h-4 w-4" />
+        </a>
+    </div>
     <div class="flex flex-wrap gap-1">
         @foreach ($panel['columns'] as $column)
             <div class="flex flex-col gap-1">

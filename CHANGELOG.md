@@ -31,8 +31,10 @@ descritte in `docs/PHASE_*.md`.
 ### Banco di cablaggio
 
 - Passando su una porta, e nel riquadro che compare quando la si sceglie, si
-  vedono gli indirizzi IP della porta e del dispositivo, e quelli dell'altro
-  estremo del cavo.
+  vedono l'indirizzo IP della porta e quello della porta all'altro estremo del
+  cavo. L'IP di gestione dei dispositivi non compare.
+- Accanto al nome di ogni dispositivo un'icona apre la sua scheda in un'altra
+  scheda del browser.
 - Allo stesso modo si vede la configurazione VLAN della porta (modalità, VLAN
   predefinita e, per trunk e hybrid, le VLAN ammesse).
 - *Mantieni i cavi già mostrati*: scegliendo un'altra porta, i cavi visti prima

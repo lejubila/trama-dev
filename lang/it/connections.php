@@ -62,6 +62,7 @@ return [
     'bench_empty_b' => 'Nessun altro dispositivo con porte da cablare.',
     'bench_portless' => 'Senza porte da cablare: :names',
     'bench_device_cables' => 'Mostra i cavi del dispositivo',
+    'bench_open_device' => 'Apri :device in un\'altra scheda',
     'bench_free' => 'libera',
     'bench_busy' => 'occupata',
     'bench_fiber' => 'fibra',

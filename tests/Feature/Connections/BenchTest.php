@@ -110,22 +110,24 @@ it('shows where a cable goes, also outside the bench', function (): void {
     expect(Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])->viewData('cables'))->toBe([]);
 });
 
-it('shows the addresses and VLANs of a port and the addresses of the other end of its cable', function (): void {
+it('shows the address and VLANs of a port and the address of the other end of its cable, never the management ones', function (): void {
     $s = benchScene();
     $s['sw']->update(['management_ip' => '10.0.0.2']);
     $far = Equipment::factory()->create(['name' => 'FW', 'rack_id' => null, 'management_ip' => '10.0.0.1']);
     app(ConnectionService::class)->connect(
         benchPort($s['sw'], 'p1', ['ip_address' => '192.168.1.2/24']),
-        benchPort($far, 'eth0', ['ip_address' => '10.0.0.1']),
+        benchPort($far, 'eth0', ['ip_address' => '192.168.1.1/24']),
         ['cable_type' => 'utp_cat6'],
     );
     benchPort($s['sw'], 'p2', ['vlan_mode' => 'trunk', 'vlan_default' => 1, 'vlans_allowed' => [10, 11, 12, 30]]);
     benchPort($s['sw'], 'p3', ['vlan_mode' => 'access', 'vlan_default' => 20]);
 
     Livewire::test(Bench::class, ['a' => "rack-{$s['rack']->getKey()}"])
-        ->assertSee('SW · p1 (IP 192.168.1.2/24 / 10.0.0.2) (VLAN access 1) — '.__('connections.bench_goes_to', ['port' => 'FW · eth0 (IP 10.0.0.1)']))
-        ->assertSee('SW · p2 (IP 10.0.0.2) (VLAN trunk 1 ('.VlanList::format([10, 11, 12, 30]).')) — '.__('connections.bench_free'))
-        ->assertSee('SW · p3 (IP 10.0.0.2) (VLAN access 20) — '.__('connections.bench_free'));
+        ->assertSee('SW · p1 (IP 192.168.1.2/24) (VLAN access 1) — '.__('connections.bench_goes_to', ['port' => 'FW · eth0 (IP 192.168.1.1/24)']))
+        ->assertDontSee('10.0.0.')
+        ->assertSee('SW · p2 (VLAN trunk 1 ('.VlanList::format([10, 11, 12, 30]).')) — '.__('connections.bench_free'))
+        ->assertSee('SW · p3 (VLAN access 20) — '.__('connections.bench_free'))
+        ->assertSeeHtml('href="'.route('equipment.show', $s['sw']).'" target="_blank"');
 });
 
 it('names the room of each device and of the other end of a cable', function (): void {

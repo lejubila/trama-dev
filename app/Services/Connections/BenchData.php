@@ -131,7 +131,7 @@ class BenchData
                 'type' => $e->type?->label() ?? '',
                 'rack' => $e->rack?->name,
                 'room' => $this->roomOf($e)?->name,
-                'columns' => $this->columns($e->interfaces, $e),
+                'columns' => $this->columns($e->interfaces),
             ])->values()->all(),
             'portless' => $portless->map(fn (Equipment $e): string => $e->name)->values()->all(),
         ];
@@ -275,7 +275,7 @@ class BenchData
      * @param  Collection<int, NetworkInterface>  $interfaces
      * @return list<list<Port>>
      */
-    private function columns(Collection $interfaces, Equipment $device): array
+    private function columns(Collection $interfaces): array
     {
         /** @var list<string> $names */
         $names = $interfaces->pluck('name')->unique()->values()->all();
@@ -287,7 +287,7 @@ class BenchData
             'kind' => $this->rules->kind($if),
             'fiber' => $if->media === InterfaceMedia::Fiber,
             'rear' => $if->isRear(),
-            'ip' => $this->ip($if, $device),
+            'ip' => $this->ip($if),
             'vlan' => $this->vlan($if),
         ];
 
@@ -321,16 +321,14 @@ class BenchData
             'place' => $device !== null ? $this->placeOf($device) : null,
             'placeName' => $device !== null ? $device->rack->name ?? $device->room->name ?? __('connections.bench_unplaced') : null,
             'room' => $device !== null ? $this->roomOf($device)?->name : null,
-            'ip' => $this->ip($port, $device),
+            'ip' => $this->ip($port),
         ];
     }
 
-    /** Address of the port, then the device's management address if it differs. */
-    private function ip(?NetworkInterface $port, ?Equipment $device): ?string
+    /** Never the device's management address: next to a port it reads as the port's own. */
+    private function ip(?NetworkInterface $port): ?string
     {
-        $ips = array_unique(array_filter([$port?->ip_address, $device?->management_ip], fn ($ip): bool => is_string($ip) && $ip !== ''));
-
-        return $ips === [] ? null : 'IP '.implode(' / ', $ips);
+        return blank($port?->ip_address) ? null : 'IP '.$port->ip_address;
     }
 
     /** "VLAN access 10", "VLAN trunk 1 (10-20, 30)"; nothing without a VLAN mode. */
