@@ -74,6 +74,7 @@
 
         // Per-device: drop VLAN and IP columns when ALL interfaces leave them empty.
         $showVlan = $interfaces->contains(fn ($i) => $vlanLabel($i) !== '');
+        $showSide = in_array($eq->type, [\App\Enums\EquipmentType::PatchPanel, \App\Enums\EquipmentType::WallOutlet], true);
         $showIp   = $interfaces->contains(fn ($i) => ! empty($i->ip_address));
 
         $portCount = $interfaces->count();
@@ -117,6 +118,7 @@
                 <thead>
                     <tr>
                         <th style="width:12%">{{ __('exports.port') }}</th>
+                        @if ($showSide)<th style="width:9%">{{ __('exports.side') }}</th>@endif
                         <th>{{ __('exports.specs') }}</th>
                         @if ($showVlan)<th style="width:10%">VLAN</th>@endif
                         @if ($showIp)<th style="width:14%">IP</th>@endif
@@ -130,8 +132,9 @@
                             $conn = $connectionFor($iface);
                             $vlan = $vlanLabel($iface);
                         @endphp
-                        <tr>
+                        <tr @class(['port-rear' => $iface->isRear()])>
                             <td><strong>{{ $iface->name }}</strong></td>
+                            @if ($showSide)<td>{{ $iface->side ? __('exports.side_'.$iface->side->value) : '—' }}</td>@endif
                             <td>{{ $describeIface($iface) }}</td>
                             @if ($showVlan)<td>{{ $vlan !== '' ? $vlan : '—' }}</td>@endif
                             @if ($showIp)<td>{{ $iface->ip_address ?? '—' }}</td>@endif

@@ -13,6 +13,7 @@ use App\Models\TopologySnapshot;
 use App\Models\VpnRemoteAccess;
 use App\Models\VpnSiteToSite;
 use App\Models\WifiNetwork;
+use App\Support\PortLabels;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Storage;
@@ -52,6 +53,7 @@ class DocumentPdfBuilder
             'document' => $document,
             'data' => $data,
             'options' => $options,
+            'printSections' => $this->printSections($data),
         ])->render();
 
         $relative = "documents/{$tenantId}/document-{$document->id}.pdf";
@@ -74,29 +76,6 @@ class DocumentPdfBuilder
      */
     protected function renderPdf(string $html, string $absolutePath, ?Document $document = null): void
     {
-        // Browsershot's header/footer templates are rendered by Chromium
-        // independently of the page CSS. The `.pageNumber` and `.totalPages`
-        // spans are placeholders that Chromium fills at print time.
-        //
-        // Note: Chromium applies the same header/footer template to ALL pages,
-        // including cover/TOC. The header is a single thin 8pt line so the
-        // visual cost there is negligible.
-        $titleEsc = htmlspecialchars($document?->title ?? '', ENT_QUOTES);
-        $dateEsc = htmlspecialchars($document?->document_date?->translatedFormat(__('exports.date_format')) ?? '', ENT_QUOTES);
-        $header = <<<HTML
-            <div style="font-size:8pt; width:100%; padding:0 14mm; color:#6b7280; -webkit-print-color-adjust:exact; display:flex; justify-content:space-between;">
-                <span>{$titleEsc}</span>
-                <span>{$dateEsc}</span>
-            </div>
-        HTML;
-
-        $pageEsc = htmlspecialchars(__('exports.page'), ENT_QUOTES);
-        $footer = <<<HTML
-            <div style="font-size:8pt; width:100%; padding:0 14mm; text-align:right; color:#6b7280; -webkit-print-color-adjust:exact;">
-                {$pageEsc} <span class="pageNumber"></span> / <span class="totalPages"></span>
-            </div>
-        HTML;
-
         $browser = Browsershot::html($html);
         if ($chrome = config('services.browsershot.chrome_path')) {
             $browser->setChromePath($chrome);
@@ -110,10 +89,36 @@ class DocumentPdfBuilder
             ->emulateMedia('print')
             ->showBackground()
             ->format('A4')
-            ->showBrowserHeaderAndFooter()
-            ->headerHtml($header)
-            ->footerHtml($footer)
             ->save($absolutePath);
+    }
+
+    /**
+     * Sections whose title is repeated at the top of their pages. The key is
+     * also the CSS name of those pages (see page-headers.blade.php).
+     *
+     * @param  array<string, mixed>  $data  as returned by loadData()
+     * @return list<array{key: string, title: string}>
+     */
+    public function printSections(array $data): array
+    {
+        $sections = [['key' => 'toc', 'title' => __('exports.toc')]];
+
+        foreach ($data['hierarchy'] as $s => $siteNode) {
+            $site = __('exports.site_heading', ['num' => $s + 1, 'name' => $siteNode->site->name]);
+            $sections[] = ['key' => "site-{$siteNode->site->getKey()}", 'title' => $site];
+
+            foreach ($siteNode->rooms as $r => $roomNode) {
+                $room = __('exports.room_heading', ['num' => ($s + 1).'.'.($r + 1), 'name' => $roomNode->room->name]);
+                $sections[] = ['key' => "room-{$roomNode->room->getKey()}", 'title' => "{$site} › {$room}"];
+            }
+        }
+
+        return [
+            ...$sections,
+            ['key' => 'wifi', 'title' => __('exports.wifi')],
+            ['key' => 'vpn', 'title' => 'VPN'],
+            ['key' => 'topologies', 'title' => __('exports.topologies')],
+        ];
     }
 
     /**
@@ -220,6 +225,7 @@ class DocumentPdfBuilder
         $portsExcluded = array_flip(array_map('intval', $sections['equipment']['ports_excluded'] ?? []));
         $equipment->each(function ($eq) use ($portsExcluded): void {
             $eq->report_ports = ! isset($portsExcluded[$eq->getKey()]);
+            $eq->setRelation('interfaces', $eq->interfaces->sort(PortLabels::comparePorts(...))->values());
         });
 
         // The collections arrive already ordered (loadData sorted them by the

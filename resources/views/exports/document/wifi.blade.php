@@ -1,4 +1,4 @@
-<section class="section">
+<section class="section pg-wifi">
     <h2 id="sec-wifi">{{ __('exports.wifi') }}</h2>
     @if ($description)
         <p class="section-description">{!! nl2br(e($description)) !!}</p>

@@ -17,7 +17,7 @@
         content: target-counter(attr(data-target), page);
     }
 </style>
-<section class="toc">
+<section class="toc pg-toc">
     <h2 id="sec-toc">{{ __('exports.toc') }}</h2>
     <ol class="toc-list">
         @foreach ($hierarchy as $siteIdx => $siteNode)

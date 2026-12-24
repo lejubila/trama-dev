@@ -1,4 +1,4 @@
-<section class="section">
+<section class="section pg-topologies">
     @foreach ($topologies as $t)
         @php
             $snap = $t->snapshot;
@@ -25,10 +25,10 @@
             $classes = ['topo-block'];
             if ($loop->first) {
                 if ($orient === 'landscape') {
-                    $classes[] = 'topo-landscape-page';
+                    $classes[] = 'topo-landscape-page page-land';
                 }
             } else {
-                $classes[] = $orient === 'landscape' ? 'topo-landscape' : 'page-break';
+                $classes[] = $orient === 'landscape' ? 'topo-landscape page-land' : 'page-break';
             }
         @endphp
         <div class="{{ implode(' ', $classes) }}">

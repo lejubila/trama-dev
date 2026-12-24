@@ -41,11 +41,12 @@ final class PortLabels
 
     /**
      * Order of the ports of a device. Many devices have index 0 on every
-     * port: the name must decide.
+     * port: the name must decide. The two halves of a keystone share both:
+     * front first.
      */
     public static function comparePorts(NetworkInterface $a, NetworkInterface $b): int
     {
-        return (int) $a->index <=> (int) $b->index ?: self::compare($a->name, $b->name);
+        return (int) $a->index <=> (int) $b->index ?: self::compare($a->name, $b->name) ?: $a->isRear() <=> $b->isRear();
     }
 
     /**

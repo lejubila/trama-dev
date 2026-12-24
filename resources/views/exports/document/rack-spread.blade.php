@@ -58,7 +58,7 @@
         }
     @endphp
     @if ($dataUri)
-        <div class="{{ $landscape ? 'photo-page-l' : 'photo-page-p' }}">
+        <div class="{{ $landscape ? 'photo-page-l page-land' : 'photo-page-p page-photo' }}">
             <h4>{{ __('exports.rack_photo', ['name' => $rack->name]) }}</h4>
             <img src="{{ $dataUri }}" alt="" />
             @if ($photo->caption)

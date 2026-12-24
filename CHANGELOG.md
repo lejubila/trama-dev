@@ -6,6 +6,16 @@ descritte in `docs/PHASE_*.md`.
 
 ## [Non rilasciato]
 
+### Documentazione PDF
+
+- Le porte sono in ordine naturale (P2 prima di P10).
+- Per patch panel e prese a muro la tabella ha la colonna *Lato* (fronte o
+  retro) e le porte sul retro hanno uno sfondo leggermente diverso.
+- Ogni locale inizia su una pagina nuova; il primo segue i dati della sede.
+- In alto su ogni pagina, sotto il titolo del documento, c'è quello della
+  sezione (sede e locale, Wi-Fi, VPN, topologie).
+- Il titolo dell'elenco dei dispositivi non resta più da solo su una pagina.
+
 ### Topologia
 
 - Nel menu di una porta (tasto destro sul dispositivo → porte) si sceglie dove

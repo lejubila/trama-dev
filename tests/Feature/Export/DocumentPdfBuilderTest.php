@@ -2,14 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Actions\Interfaces\CreateKeystonePair;
+use App\Enums\EquipmentType;
 use App\Models\Document;
 use App\Models\Equipment;
+use App\Models\NetworkInterface;
 use App\Models\Rack;
 use App\Models\Room;
 use App\Models\Site;
 use App\Models\Tenant;
 use App\Models\TopologySnapshot;
 use App\Services\Export\DocumentPdfBuilder;
+use App\Support\CssString;
 use App\Support\Tenancy\TenantContext;
 
 afterEach(function (): void {
@@ -348,4 +352,69 @@ it('defaults legacy documents without a locale to Italian', function (): void {
     $doc = new Document(['parameters' => ['options' => []]]);
 
     expect($doc->locale())->toBe('it');
+});
+
+/** Builds the PDF and returns the HTML handed to Chromium. */
+function documentHtml(Document $doc): string
+{
+    $builder = new class extends DocumentPdfBuilder
+    {
+        public string $html = '';
+
+        protected function renderPdf(string $html, string $absolutePath, ?Document $document = null): void
+        {
+            $this->html = $html;
+        }
+    };
+    $builder->build($doc);
+
+    return $builder->html;
+}
+
+it('lists ports in natural order, telling the front of a keystone from its rear', function (): void {
+    TenantContext::setId(Tenant::factory()->create()->getKey());
+    $room = Room::factory()->create(['site_id' => Site::factory()->create()->getKey()]);
+    $device = fn (string $name, EquipmentType $type) => Equipment::factory()->create(['name' => $name, 'type' => $type, 'rack_id' => null, 'room_id' => $room->getKey()]);
+    $panel = $device('PP', EquipmentType::PatchPanel);
+    foreach (['P10', 'P2'] as $name) {
+        [$front] = app(CreateKeystonePair::class)->execute($panel, ['name' => $name]);
+    }
+    // Updated rows may come back last from the database.
+    $front->update(['description' => 'x']);
+    $switch = $device('SW', EquipmentType::Switch);
+    foreach (['eth10', 'eth9'] as $name) {
+        NetworkInterface::factory()->ethernet()->create(['equipment_id' => $switch->getKey(), 'name' => $name, 'index' => 0]);
+    }
+
+    $html = documentHtml(Document::factory()->create(['parameters' => ['sections' => [
+        'sites' => ['enabled' => true, 'ids' => [$room->site_id]],
+        'rooms' => ['enabled' => true, 'ids' => [$room->getKey()]],
+        'equipment' => ['enabled' => true, 'ids' => [$panel->getKey(), $switch->getKey()]],
+    ]]]));
+
+    preg_match_all('#<tr class="(port-rear)?">\s*<td><strong>(.+?)</strong></td>\s*<td>(.+?)</td>#', $html, $rows, PREG_SET_ORDER);
+    expect(array_map(fn (array $r): array => [$r[2], $r[1] !== ''], $rows))->toBe([
+        ['P2', false], ['P2', true], ['P10', false], ['P10', true], ['eth9', false], ['eth10', false],
+    ])
+        ->and(array_column(array_slice($rows, 0, 2), 3))->toBe(['Fronte', 'Retro'])
+        ->and(substr_count($html, '>Lato</th>'))->toBe(1);
+});
+
+it('starts every room on a new page and repeats the section title on each page', function (): void {
+    TenantContext::setId(Tenant::factory()->create()->getKey());
+    $site = Site::factory()->create(['name' => 'HQ']);
+    $rooms = collect(['CED', '</style>"x'])->map(fn (string $name) => Room::factory()->create(['site_id' => $site->getKey(), 'name' => $name]));
+
+    $html = documentHtml(Document::factory()->create(['title' => 'Doc', 'parameters' => ['sections' => [
+        'sites' => ['enabled' => true, 'ids' => [$site->getKey()]],
+        'rooms' => ['enabled' => true, 'ids' => $rooms->pluck('id')->all()],
+    ]]]));
+
+    [$first, $second] = $rooms->pluck('id')->all();
+    // The first room shares the opening page of its site.
+    expect($html)->toContain("<div class=\"pg-room-{$first}\">\n        <h2")
+        ->toContain("<div class=\"pg-room-{$first}\">\n            <h3")
+        ->toContain("<div class=\"pg-room-{$second} page-break\">")
+        ->toContain("@page room-{$first} { size: A4 portrait; margin: 15mm 14mm 9mm; @top-left { content: ".CssString::quote("Doc\n1. Sede — HQ › 1.1 Locale — CED"))
+        ->not->toContain('</style>"x');
 });

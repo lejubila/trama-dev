@@ -4,12 +4,6 @@
     <meta charset="utf-8">
     <title>{{ $document->title }}</title>
     <style>
-        @page { size: A4 portrait; margin: 12mm 14mm; }
-        @page topo-landscape { size: A4 landscape; margin: 10mm; }
-        @page rack-portrait    { size: A4 portrait;  margin: 12mm 14mm; }
-        @page photo-landscape  { size: A4 landscape; margin: 10mm; }
-        @page photo-portrait   { size: A4 portrait;  margin: 12mm; }
-
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; font-family: 'DejaVu Sans', Arial, sans-serif; color: #111827; font-size: 10.5pt; line-height: 1.4; }
 
@@ -36,6 +30,8 @@
             text-transform: uppercase;
             letter-spacing: 0.6pt;
             font-weight: 700;
+            break-after: avoid;
+            page-break-after: avoid;
         }
         p  { margin: 0 0 5pt; }
         .muted { color: #64748b; }
@@ -51,11 +47,10 @@
 
         /* The Rear elevation of a rack still merits its own page when
            opted-in: the elevation is heavy and reads better alone. */
-        .rack-card.rear { page-break-before: always; page: rack-portrait; }
+        .rack-card.rear { page-break-before: always; }
 
         .page-break { page-break-before: always; }
-        .topo-landscape { page: topo-landscape; page-break-before: always; }
-        .topo-landscape-page { page: topo-landscape; }
+        .topo-landscape { page-break-before: always; }
 
         /* ── Cover ─────────────────────────────────────────────────── */
         .cover { text-align: center; padding-top: 55mm; page-break-after: always; }
@@ -92,6 +87,8 @@
         table.data { width: 100%; border-collapse: collapse; margin-top: 5pt; font-size: 9pt; }
         table.data th, table.data td { border: 0.5pt solid #cbd5e1; padding: 3pt 5pt; text-align: left; vertical-align: top; }
         table.data th { background: #f1f5f9; font-weight: 600; color: #334155; }
+        table.data tr { break-inside: avoid; page-break-inside: avoid; }
+        table.data tr.port-rear td { background: #e4e9fb; }
         table.data.ports-dense { font-size: 8.5pt; }
         table.data.ports-comfy { font-size: 9pt; }
         table.data.compact { font-size: 8.5pt; }
@@ -129,17 +126,16 @@
         }
 
         /* ── Rack pages (Front always; Rear opt-in) ───────────────── */
-        .rack-card { page: rack-portrait; padding-top: 2pt; }
+        .rack-card { padding-top: 2pt; page-break-after: always; }
         .rack-card.front { page-break-before: always; }
-        .rack-card:first-of-type { page-break-before: avoid; }
         .rack-card .elevation { text-align: center; }
         .rack-card .elevation h4 { margin: 6pt 0 3pt; break-after: avoid; page-break-after: avoid; }
         .rack-card .elevation svg { width: auto; height: auto; max-width: 100%; max-height: 180mm; display: block; margin: 0 auto; }
         .rack-card.front .elevation svg { max-height: 170mm; }
 
         /* ── Photo pages ──────────────────────────────────────────── */
-        .photo-page-l { page: photo-landscape; page-break-before: always; text-align: center; }
-        .photo-page-p { page: photo-portrait;  page-break-before: always; text-align: center; }
+        .photo-page-l { page-break-before: always; text-align: center; }
+        .photo-page-p { page-break-before: always; text-align: center; }
         .photo-page-l img, .photo-page-p img { max-width: 100%; display: block; margin: 0 auto; object-fit: contain; border: 0.5pt solid #cbd5e1; }
         .photo-page-l img { max-height: 165mm; }
         .photo-page-p img { max-height: 235mm; }
@@ -155,6 +151,11 @@
         .floorplan { margin: 2pt 0 4pt; }
         .floorplan svg { width: 100%; max-width: 100%; max-height: 180mm; height: auto; display: block; margin: 0 auto; }
     </style>
+    @include('exports.document.page-headers', [
+        'title' => $document->title,
+        'date' => $document->document_date?->translatedFormat(__('exports.date_format')) ?? '',
+        'sections' => $printSections,
+    ])
 </head>
 <body>
     @php
