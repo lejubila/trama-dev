@@ -7,6 +7,7 @@ namespace App\Services\Connections;
 use App\Enums\ConnectionStatus;
 use App\Enums\EquipmentType;
 use App\Enums\InterfaceMedia;
+use App\Enums\InterfaceVlanMode;
 use App\Models\Connection;
 use App\Models\Equipment;
 use App\Models\NetworkInterface;
@@ -14,6 +15,7 @@ use App\Models\Rack;
 use App\Models\Room;
 use App\Support\CableColors;
 use App\Support\PortLabels;
+use App\Support\VlanList;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -24,7 +26,7 @@ use Illuminate\Support\Collection;
  * them) or "none" (devices without a position).
  *
  * @phpstan-type Place array{token: string, name: string}
- * @phpstan-type Port array{id: int, name: string, label: string, kind: string, fiber: bool, rear: bool, ip: string|null}
+ * @phpstan-type Port array{id: int, name: string, label: string, kind: string, fiber: bool, rear: bool, ip: string|null, vlan: string|null}
  * @phpstan-type Panel array{id: int, name: string, type: string, rack: string|null, room: string|null, columns: list<list<Port>>}
  * @phpstan-type End array{port: int, name: string, device: string|null, place: string|null, placeName: string|null, room: string|null, ip: string|null}
  * @phpstan-type Cable array{id: int, type: string, label: string|null, length: string|null, color: string, ends: array{End, End}}
@@ -286,6 +288,7 @@ class BenchData
             'fiber' => $if->media === InterfaceMedia::Fiber,
             'rear' => $if->isRear(),
             'ip' => $this->ip($if, $device),
+            'vlan' => $this->vlan($if),
         ];
 
         $byId = $interfaces->keyBy('id');
@@ -330,6 +333,23 @@ class BenchData
         return $ips === [] ? null : 'IP '.implode(' / ', $ips);
     }
 
+    /** "VLAN access 10", "VLAN trunk 1 (10-20, 30)"; nothing without a VLAN mode. */
+    private function vlan(NetworkInterface $port): ?string
+    {
+        $mode = $port->vlan_mode;
+        if ($mode === null || $mode === InterfaceVlanMode::None) {
+            return null;
+        }
+
+        $text = 'VLAN '.$mode->value.($port->vlan_default !== null ? ' '.$port->vlan_default : '');
+        $allowed = is_array($port->vlans_allowed) ? $port->vlans_allowed : [];
+        if ($allowed !== [] && in_array($mode, [InterfaceVlanMode::Trunk, InterfaceVlanMode::Hybrid], true)) {
+            $text .= ' ('.VlanList::format($allowed).')';
+        }
+
+        return $text;
+    }
+
     /**
      * What a port says when pointed at or chosen: where it is, its address
      * and where its cable goes.
@@ -340,7 +360,8 @@ class BenchData
      */
     public static function portTitle(array $panel, array $port, ?array $cable): string
     {
-        $here = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').($port['ip'] !== null ? " ({$port['ip']})" : '');
+        $here = $panel['name'].' · '.$port['name'].($port['rear'] ? ' (rear)' : '').($port['ip'] !== null ? " ({$port['ip']})" : '')
+            .($port['vlan'] !== null ? " ({$port['vlan']})" : '');
         if ($cable === null) {
             return $here.' — '.__('connections.bench_free');
         }

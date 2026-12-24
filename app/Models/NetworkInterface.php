@@ -36,6 +36,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property InterfacePoe|null $poe
  * @property int|null $speed_mbps
  * @property int|null $vlan_default
+ * @property array<int, int>|null $vlans_allowed
  */
 class NetworkInterface extends Model implements AuditableContract
 {

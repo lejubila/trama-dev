@@ -23,6 +23,8 @@ descritte in `docs/PHASE_*.md`.
 - Passando su una porta, e nel riquadro che compare quando la si sceglie, si
   vedono gli indirizzi IP della porta e del dispositivo, e quelli dell'altro
   estremo del cavo.
+- Allo stesso modo si vede la configurazione VLAN della porta (modalità, VLAN
+  predefinita e, per trunk e hybrid, le VLAN ammesse).
 - *Mantieni i cavi già mostrati*: scegliendo un'altra porta, i cavi visti prima
   restano disegnati. Un secondo clic sulla stessa porta toglie il suo.
 - *Mostra tutti i cavi* fa passare i cavi in corsie separate tra un dispositivo
