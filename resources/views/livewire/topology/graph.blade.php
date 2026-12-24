@@ -519,6 +519,20 @@
                         {{ __('common.description') }}
                     </label>
                 </div>
+                <div class="px-3 py-2 border-t text-xs font-semibold text-gray-600">{{ __('topology.port_label_side') }}</div>
+                <div data-port-side class="grid grid-cols-3 gap-1 px-2 pb-2">
+                    <template x-for="opt in [
+                        { key: 'auto', label: @js(__('topology.side_auto')) },
+                        { key: 'above', label: @js(__('topology.side_above')) },
+                        { key: 'below', label: @js(__('topology.side_below')) },
+                    ]" :key="opt.key">
+                        <button type="button" :data-side="opt.key" @click="setPortSide(contextMenu.currentInterfaceId, opt.key)"
+                            :aria-pressed="portSide(contextMenu.currentInterfaceId) === opt.key"
+                            :class="portSide(contextMenu.currentInterfaceId) === opt.key ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+                            class="px-2 py-1 rounded text-xs font-medium"
+                            x-text="opt.label"></button>
+                    </template>
+                </div>
             </div>
         </div>
     </div>

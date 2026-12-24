@@ -164,6 +164,7 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             // Reflect the persisted/local settings into every edge label
             // already in the cy instance.
             this._refreshEdgeLabels();
+            this._applyPortSides();
             this._publishPortSettings();
             // Some snapshots may carry portSettings for interfaces whose
             // details (ip/mac/vlan) aren't yet loaded client-side; pre-fetch
@@ -970,6 +971,16 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                 scheduleRestyle();
             });
             this.cy.on('add remove data', 'edge', scheduleRestyle);
+
+            // Where the other cables of a device go decides the free side
+            // of a port label set to automatic.
+            let sidesTimer = null;
+            const scheduleSides = () => {
+                clearTimeout(sidesTimer);
+                sidesTimer = setTimeout(() => this._applyPortSides(), 60);
+            };
+            this.cy.on('layoutstop free', scheduleSides);
+            this.cy.on('add remove', scheduleSides);
         },
 
         /**
@@ -1191,13 +1202,78 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
             const next = { ...prev, [attr]: !prev[attr] };
             // Drop the entry entirely when no attribute is on, keeping the
             // localStorage payload small.
-            const hasAny = ['ip', 'mac', 'vlan', 'description'].some((k) => next[k]);
+            const hasAny = ['ip', 'mac', 'vlan', 'description', 'side'].some((k) => next[k]);
             const merged = { ...this.portSettings };
             if (hasAny) merged[intId] = next; else delete merged[intId];
             this.portSettings = merged;
             this._savePortSettingsToLocal();
             this._publishPortSettings();
             this._refreshEdgeLabels(intId);
+        },
+
+        /** 'auto' | 'above' | 'below': side of the cable the port label sits on. */
+        portSide(intId) {
+            return this.portSettings[intId]?.side || 'auto';
+        },
+
+        setPortSide(intId, side) {
+            const merged = { ...this.portSettings };
+            const next = { ...(merged[intId] || {}) };
+            if (side === 'auto') delete next.side; else next.side = side;
+            if (Object.values(next).some(Boolean)) merged[intId] = next; else delete merged[intId];
+            this.portSettings = merged;
+            this._savePortSettingsToLocal();
+            this._publishPortSettings();
+            this._applyPortSides();
+        },
+
+        /**
+         * Stamps on every cable the side of each port label (fromSide /
+         * toSide), read by the margin style functions. Labels turn with the
+         * cable but never upside down, so "above" is always the upper side
+         * of the line on screen (the left one when the line is vertical).
+         */
+        _applyPortSides() {
+            if (!this.cy) return;
+            this.cy.batch(() => {
+                this.cy.edges().forEach((edge) => {
+                    const fromId = parseInt(edge.data('fromIfaceId') || 0, 10) || null;
+                    const toId = parseInt(edge.data('toIfaceId') || 0, 10) || null;
+                    const from = this._portSideOf(edge, edge.source(), fromId);
+                    const to = this._portSideOf(edge, edge.target(), toId);
+                    if (edge.data('fromSide') !== from) edge.data('fromSide', from);
+                    if (edge.data('toSide') !== to) edge.data('toSide', to);
+                });
+            });
+        },
+
+        /** Automatic: the side of the cable where fewer other cables of the device leave. */
+        _portSideOf(edge, node, intId) {
+            const chosen = intId ? this.portSettings[intId]?.side : null;
+            if (chosen === 'above' || chosen === 'below') return chosen;
+
+            const s = edge.source().position();
+            const t = edge.target().position();
+            let angle = Math.atan2(t.y - s.y, t.x - s.x);
+            if (angle > Math.PI / 2) angle -= Math.PI;
+            if (angle < -Math.PI / 2) angle += Math.PI;
+            const up = { x: Math.sin(angle), y: -Math.cos(angle) };
+
+            const here = node.position();
+            let above = 0;
+            let below = 0;
+            node.connectedEdges().forEach((other) => {
+                if (other === edge || !other.visible()) return;
+                const far = (other.source() === node ? other.target() : other.source()).position();
+                const w = { x: far.x - here.x, y: far.y - here.y };
+                const length = Math.hypot(w.x, w.y);
+                if (length === 0) return;
+                const towards = (w.x * up.x + w.y * up.y) / length;
+                // Nearly along this cable: on neither side.
+                if (towards > 0.1) above++;
+                else if (towards < -0.1) below++;
+            });
+            return above > below ? 'below' : 'above';
         },
 
         _publishPortSettings() {
@@ -1595,7 +1671,8 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                             const fontPx = Math.max(6, size * 0.20);
                             const text = ele.data('fromLabel') || ele.data('fromIface') || '';
                             const lines = text.split('\n').length;
-                            return -(fontPx * lines * 0.6 + 3);
+                            const lift = fontPx * lines * 0.6 + 3;
+                            return ele.data('fromSide') === 'below' ? lift : -lift;
                         },
                     },
                 },
@@ -1618,7 +1695,8 @@ export default function topologyGraph({ graph, layout, iconSize, restore }) {
                             const fontPx = Math.max(6, size * 0.20);
                             const text = ele.data('toLabel') || ele.data('toIface') || '';
                             const lines = text.split('\n').length;
-                            return -(fontPx * lines * 0.6 + 3);
+                            const lift = fontPx * lines * 0.6 + 3;
+                            return ele.data('toSide') === 'below' ? lift : -lift;
                         },
                     },
                 },

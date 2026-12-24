@@ -6,6 +6,13 @@ descritte in `docs/PHASE_*.md`.
 
 ## [Non rilasciato]
 
+### Topologia
+
+- Nel menu di una porta (tasto destro sul dispositivo → porte) si sceglie dove
+  mettere la sua scritta rispetto al cavo: *Automatica* (dal lato dove escono
+  meno cavi del dispositivo), *Sopra* o *Sotto*. La scelta è salvata nel
+  browser e negli snapshot.
+
 ### Dispositivi
 
 - Nella scheda del dispositivo *Salva come template* è un pulsante con icona,
