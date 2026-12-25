@@ -4,7 +4,7 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
-## [Non rilasciato]
+## [1.2.2] — 2026-12-25
 
 ### Documentazione PDF
 
