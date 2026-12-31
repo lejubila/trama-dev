@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Support\Api\AccessibleTenants;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\JsonSchemaTypeFactory;
+use Illuminate\JsonSchema\Types\BooleanType;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -56,7 +58,7 @@ abstract class TramaTool extends Tool
     public function handle(Request $request): Response|ResponseFactory
     {
         try {
-            $result = $this->execute($request);
+            $result = $this->execute($this->withBooleans($request));
         } catch (ToolError $e) {
             return Response::error($e->getMessage());
         }
@@ -64,6 +66,22 @@ abstract class TramaTool extends Tool
         return $result instanceof Response || $result instanceof ResponseFactory
             ? $result
             : Response::json($result);
+    }
+
+    /**
+     * Some clients send booleans as the text "true" or "false", for example
+     * when they still hold an older definition of the tool.
+     */
+    private function withBooleans(Request $request): Request
+    {
+        foreach ($this->arguments(new JsonSchemaTypeFactory) as $name => $type) {
+            $value = $request->get($name);
+            if ($type instanceof BooleanType && is_string($value) && in_array(strtolower($value), ['true', 'false'], true)) {
+                $request->merge([$name => strtolower($value) === 'true']);
+            }
+        }
+
+        return $request;
     }
 
     /**

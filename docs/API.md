@@ -287,7 +287,8 @@ Se la posizione è occupata o esce dal rack, la risposta è `422` su `position_u
   L'apparato non è montato e non occupa U.
 - Con un `PATCH` di `room_id` su un apparato montato in un rack, l'apparato esce dal
   rack e passa nel locale. Fa eccezione il caso in cui il locale indicato è quello del
-  rack: allora non cambia nulla.
+  rack: allora non cambia nulla. Per togliere l'apparato dal rack lasciandolo
+  nello stesso locale, passa anche `mounted: false`.
 - Per un apparato montato, `room_id` viene preso dal rack. Se lo indichi insieme a
   `mounted: true` deve coincidere con il locale del rack, altrimenti la risposta è `422`.
 

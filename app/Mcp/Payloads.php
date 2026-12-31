@@ -25,7 +25,7 @@ final class Payloads
 
     /**
      * u_start / u_height / side become the API's position fields; a rack
-     * plus a start unit means the device is mounted.
+     * plus a start unit means the device is mounted, a room alone that it is not.
      *
      * @param  array<string, mixed>  $args
      * @return array<string, mixed>
@@ -42,6 +42,10 @@ final class Payloads
 
         if (isset($args['rack_id'], $args['u_start'])) {
             $data['mounted'] = true;
+        } elseif (isset($args['room_id']) && ! isset($args['rack_id']) && ! isset($args['u_start']) && ! ($args['on_top'] ?? false)) {
+            // The API leaves a racked device where it is when the room is the
+            // rack's own; here a room alone always means "loose in the room".
+            $data['mounted'] = false;
         }
 
         return $data;

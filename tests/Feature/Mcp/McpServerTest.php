@@ -324,3 +324,44 @@ it('puts a device on top of a rack and keeps it editable', function (): void {
     [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $eq->id, 'rack_id' => $rack->id, 'u_start' => 4, 'u_height' => 1]);
     expect($err)->toBeFalse()->and($res['data']['position'])->toMatchArray(['on_top' => false, 'u_start' => 4]);
 });
+
+it('takes a device out of its rack leaving it in the same room', function (array $position): void {
+    ['token' => $token, 'tenant' => $tenant] = tokenWith([TokenAbilities::MCP, ...TokenAbilities::all()]);
+    $t = $tenant->getKey();
+    TenantContext::setId($t);
+    $room = Room::factory()->create(['site_id' => Site::factory()->create()->getKey()]);
+    $rack = Rack::factory()->create(['room_id' => $room->id]);
+    $eq = Equipment::factory()->create(['rack_id' => $rack->id, 'room_id' => $room->id, 'mounted' => true, ...$position]);
+    TenantContext::clear();
+
+    // With a rack or a unit the room is only a confirmation: it stays mounted.
+    [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $eq->id, 'room_id' => $room->id, 'rack_id' => $rack->id]);
+    expect($err)->toBeFalse()->and($res['data']['mounted'])->toBeTrue();
+
+    [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $eq->id, 'room_id' => $room->id]);
+    expect($err)->toBeFalse()->and($res['data'])->toMatchArray(['mounted' => false, 'position' => null, 'room_id' => $room->id]);
+
+    TenantContext::setId($t);
+    expect($eq->refresh()->only(['rack_id', 'on_top', 'position_u_start']))->toBe(['rack_id' => null, 'on_top' => false, 'position_u_start' => null]);
+})->with([
+    'on top' => [['on_top' => true]],
+    'in the units' => [['position_u_start' => 2, 'position_u_height' => 1]],
+]);
+
+it('accepts booleans sent as text, and nothing else', function (): void {
+    ['token' => $token, 'tenant' => $tenant] = tokenWith([TokenAbilities::MCP, ...TokenAbilities::all()]);
+    $t = $tenant->getKey();
+    TenantContext::setId($t);
+    $rack = Rack::factory()->create(['room_id' => Room::factory()->create(['site_id' => Site::factory()->create()->getKey()])->id]);
+    TenantContext::clear();
+
+    [$err, $res] = mcpTool($token, 'create_equipment', ['tenant_id' => $t, 'name' => 'AP', 'type' => 'access_point', 'rack_id' => $rack->id, 'on_top' => 'true']);
+    expect($err)->toBeFalse()->and($res['data']['position']['on_top'])->toBeTrue();
+
+    $id = $res['data']['id'];
+    [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $id, 'rack_id' => $rack->id, 'on_top' => 'False', 'u_start' => 1, 'u_height' => 1]);
+    expect($err)->toBeFalse()->and($res['data']['position'])->toMatchArray(['on_top' => false, 'u_start' => 1]);
+
+    [$err] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $id, 'on_top' => 'maybe']);
+    expect($err)->toBeTrue();
+});

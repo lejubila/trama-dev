@@ -4,6 +4,15 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
+## [Non rilasciato]
+
+### Connettore MCP
+
+- Corretto: indicando il solo locale, un dispositivo esce dal rack anche se il
+  locale è quello del rack. Prima restava dov'era, senza errori.
+- I campi vero/falso accettano anche i testi `"true"` e `"false"`, che alcuni
+  client inviano al posto dei valori.
+
 ## [1.2.3] — 2026-12-31
 
 ### API e connettore MCP
