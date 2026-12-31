@@ -100,7 +100,7 @@ class EquipmentController extends Controller
     {
         $data = $request->validated();
         $template = $this->template($data);
-        $data = $this->withRoom($this->withHost($data, null), null);
+        $data = $this->withLocation($data, null);
         $this->ensurePlacement($data, $placement);
 
         if ($template === null) {
@@ -146,9 +146,9 @@ class EquipmentController extends Controller
 
     public function update(EquipmentRequest $request, Equipment $equipment, RackPlacementService $placement): EquipmentResource
     {
-        $data = $this->withRoom($this->withHost($request->validated(), $equipment), $equipment);
+        $data = $this->withLocation($request->validated(), $equipment);
         // Merge current values for fields not in payload to validate placement holistically
-        $merged = array_merge($equipment->only(['rack_id', 'mounted', 'position_u_start', 'position_u_height']), $data);
+        $merged = array_merge($equipment->only(['rack_id', 'mounted', 'on_top', 'position_u_start', 'position_u_height']), $data);
         $this->ensurePlacement($merged, $placement);
 
         DB::transaction(function () use ($equipment, $data): void {
@@ -173,6 +173,51 @@ class EquipmentController extends Controller
         $equipment->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withLocation(array $data, ?Equipment $current): array
+    {
+        $data = $this->withRoom($this->withHost($this->withOnTop($data, $current), $current), $current);
+
+        // Leaving the rack, for whatever reason, also means leaving its top.
+        if (! ($data['mounted'] ?? $current?->mounted ?? false)) {
+            $data['on_top'] = false;
+        }
+
+        return $data;
+    }
+
+    /**
+     * A device on top of its rack takes no units. It stays there until it is
+     * given a unit or taken out of the rack, so that changing anything else
+     * does not ask for a position it cannot have.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withOnTop(array $data, ?Equipment $current): array
+    {
+        $requested = isset($data['on_top']) ? (bool) $data['on_top'] : null;
+        $unitGiven = ($data['position_u_start'] ?? null) !== null;
+
+        if ($requested === true) {
+            if ($unitGiven || (isset($data['mounted']) && ! $data['mounted'])) {
+                throw ValidationException::withMessages(['on_top' => __('equipment.err_on_top_conflict')]);
+            }
+            $data['mounted'] = true;
+        }
+
+        $data['on_top'] = $requested ?? (! $unitGiven && ($current->on_top ?? false));
+        if ($data['on_top']) {
+            $data['position_u_start'] = null;
+            $data['position_u_height'] = null;
+        }
+
+        return $data;
     }
 
     /**
@@ -285,10 +330,15 @@ class EquipmentController extends Controller
         }
 
         $rackId = $data['rack_id'] ?? null;
+        $onTop = (bool) ($data['on_top'] ?? false);
+        if ($onTop && $rackId === null) {
+            throw ValidationException::withMessages(['rack_id' => __('equipment.err_mounted_needs_rack')]);
+        }
+
         $startU = $data['position_u_start'] ?? null;
         $heightU = $data['position_u_height'] ?? null;
 
-        if ($rackId === null || $startU === null || $heightU === null) {
+        if (! $onTop && ($rackId === null || $startU === null || $heightU === null)) {
             throw ValidationException::withMessages([
                 'position_u_start' => 'rack_id, position_u_start e position_u_height sono obbligatori per un dispositivo montato.',
             ]);
@@ -299,7 +349,7 @@ class EquipmentController extends Controller
             throw ValidationException::withMessages(['rack_id' => 'Rack inesistente.']);
         }
 
-        if (! $placement->canPlace($rack, (int) $startU, (int) $heightU)) {
+        if (! $onTop && ! $placement->canPlace($rack, (int) $startU, (int) $heightU)) {
             throw ValidationException::withMessages([
                 'position_u_start' => 'Posizione occupata o fuori dal rack.',
             ]);

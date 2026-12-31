@@ -118,3 +118,67 @@ it('forbids cliente from creating equipment', function (): void {
         ])
         ->assertForbidden();
 });
+
+it('puts a device on top of a rack, with or without a template height', function (): void {
+    $u = apiUser('admin');
+    $rack = bootRackFor($u);
+
+    $this->withHeaders(apiHeaders($u['token'], $u['tenant']->getKey()))
+        ->postJson('/api/v1/equipment', ['name' => 'TOP', 'type' => 'router', 'rack_id' => $rack->id, 'on_top' => true, 'position_u_height' => 1])
+        ->assertCreated()
+        ->assertJsonPath('data.attributes.mounted', true)
+        ->assertJsonPath('data.attributes.room_id', $rack->room_id)
+        ->assertJsonPath('data.attributes.position', ['rack_id' => $rack->id, 'u_start' => null, 'u_height' => null, 'orient' => null, 'on_top' => true]);
+});
+
+it('refuses contradictory on-top placements', function (array $payload, string $field): void {
+    $u = apiUser('admin');
+    $rack = bootRackFor($u);
+    $payload = array_map(fn ($v) => $v === 'RACK' ? $rack->id : $v, $payload);
+
+    $this->withHeaders(apiHeaders($u['token'], $u['tenant']->getKey()))
+        ->postJson('/api/v1/equipment', ['name' => 'TOP', 'type' => 'router', 'on_top' => true, ...$payload])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors($field);
+})->with([
+    'no rack' => [[], 'rack_id'],
+    'with a unit' => [['rack_id' => 'RACK', 'position_u_start' => 3, 'position_u_height' => 1], 'on_top'],
+    'not mounted' => [['rack_id' => 'RACK', 'mounted' => false], 'on_top'],
+    'virtual machine' => [['rack_id' => 'RACK', 'type' => 'virtual_machine'], 'mounted'],
+]);
+
+it('edits a device on top of a rack and moves it', function (array $payload, array $expected): void {
+    $u = apiUser('admin');
+    $rack = bootRackFor($u);
+    TenantContext::setId($u['tenant']->getKey());
+    $other = Rack::factory()->create(['room_id' => $rack->room_id]);
+    $room = Room::factory()->create(['site_id' => Site::factory()->create()->getKey()]);
+    $eq = Equipment::factory()->create(['rack_id' => $rack->id, 'room_id' => $rack->room_id, 'mounted' => true, 'on_top' => true]);
+    $ids = ['OTHER' => $other->id, 'ROOM' => $room->id, 'RACK' => $rack->id];
+    $resolve = fn (array $a): array => array_map(fn ($v) => is_string($v) ? $ids[$v] ?? $v : $v, $a);
+
+    $this->withHeaders(apiHeaders($u['token'], $u['tenant']->getKey()))
+        ->patchJson("/api/v1/equipment/{$eq->id}", $resolve($payload))
+        ->assertOk();
+
+    expect($eq->refresh()->only(array_keys($expected)))->toBe($resolve($expected));
+})->with([
+    'rename' => [['name' => 'NEW'], ['name' => 'NEW', 'rack_id' => 'RACK', 'mounted' => true, 'on_top' => true, 'position_u_start' => null]],
+    'height alone' => [['position_u_height' => 2], ['on_top' => true, 'position_u_height' => null]],
+    'another rack' => [['rack_id' => 'OTHER'], ['rack_id' => 'OTHER', 'on_top' => true]],
+    'into the units' => [['position_u_start' => 3, 'position_u_height' => 2], ['mounted' => true, 'on_top' => false, 'position_u_start' => 3, 'position_u_height' => 2]],
+    'loose in a room' => [['room_id' => 'ROOM'], ['room_id' => 'ROOM', 'rack_id' => null, 'mounted' => false, 'on_top' => false]],
+    'unmounted' => [['mounted' => false], ['mounted' => false, 'on_top' => false]],
+]);
+
+it('needs a unit to take a device off the top of its rack', function (): void {
+    $u = apiUser('admin');
+    $rack = bootRackFor($u);
+    TenantContext::setId($u['tenant']->getKey());
+    $eq = Equipment::factory()->create(['rack_id' => $rack->id, 'mounted' => true, 'on_top' => true]);
+
+    $this->withHeaders(apiHeaders($u['token'], $u['tenant']->getKey()))
+        ->patchJson("/api/v1/equipment/{$eq->id}", ['on_top' => false])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('position_u_start');
+});

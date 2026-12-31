@@ -136,7 +136,8 @@ Qualsiasi apparato (switch, router, FW, AP, controller, server, patch panel, UPS
 `ups`, `pdu`, `media_converter`, `nas`, `kvm`, `other`
 
 ### Vincoli applicativi
-- Se `mounted = true`, allora `rack_id`, `position_u_start`, `position_u_height` obbligatori.
+- Se `mounted = true`, allora `rack_id`, `position_u_start`, `position_u_height` obbligatori;
+  con `on_top = true` (sopra al rack) serve solo `rack_id` e le U restano null.
 - Verifica overlap U dentro lo stesso rack.
 - `position_u_start + position_u_height - 1 <= rack.height_units`.
 

@@ -117,6 +117,7 @@ return [
     'err_host_only_vm' => 'Solo le macchine virtuali hanno un hypervisor host.',
     'err_vm_not_mountable' => 'Una macchina virtuale non si monta in un rack.',
     'err_room_missing' => 'Locale inesistente.',
+    'err_on_top_conflict' => 'Un dispositivo sopra al rack non occupa unità: non indicare la U di partenza né mounted false.',
     'err_room_not_rack' => 'Il locale indicato non è quello del rack.',
     'err_vlan_range' => 'Range non valido: ":token". Usa numeri 1-4094.',
     'err_vlan_out_of_range' => 'VLAN fuori intervallo 1-4094: ":token".',

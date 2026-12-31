@@ -36,6 +36,7 @@ class EquipmentResource extends JsonResource
                     'u_start' => $this->position_u_start,
                     'u_height' => $this->position_u_height,
                     'orient' => $this->position_orient,
+                    'on_top' => (bool) $this->on_top,
                 ] : null,
                 'room_id' => $this->room_id,
                 'host_equipment_id' => $this->host_equipment_id,

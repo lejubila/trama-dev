@@ -298,3 +298,29 @@ it('offers MCP access in the token UI', function (): void {
 
     expect($admin->tokens()->sole()->can(TokenAbilities::MCP))->toBeTrue();
 });
+
+it('puts a device on top of a rack and keeps it editable', function (): void {
+    ['token' => $token, 'tenant' => $tenant] = tokenWith([TokenAbilities::MCP, ...TokenAbilities::all()]);
+    $t = $tenant->getKey();
+    TenantContext::setId($t);
+    $room = Room::factory()->create(['site_id' => Site::factory()->create()->getKey()]);
+    $rack = Rack::factory()->create(['room_id' => $room->id, 'height_units' => 6]);
+    $eq = Equipment::factory()->mountedAt(2, 1)->create(['name' => 'RTR', 'rack_id' => $rack->id, 'room_id' => $room->id]);
+    TenantContext::clear();
+
+    [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $eq->id, 'on_top' => true]);
+    expect($err)->toBeFalse()->and($res['data']['position'])->toMatchArray(['on_top' => true, 'u_start' => null]);
+
+    [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $eq->id, 'name' => 'RTR-TOP']);
+    expect($err)->toBeFalse()->and($res['data']['position']['on_top'])->toBeTrue();
+
+    [$err, $res] = mcpTool($token, 'create_equipment', ['tenant_id' => $t, 'name' => 'AP', 'type' => 'access_point', 'rack_id' => $rack->id, 'on_top' => true]);
+    expect($err)->toBeFalse()->and($res['data']['position']['on_top'])->toBeTrue();
+
+    [, $res] = mcpTool($token, 'get_rack', ['tenant_id' => $t, 'rack_id' => $rack->id]);
+    expect($res['free_units']['front'])->toBe([1, 2, 3, 4, 5, 6])
+        ->and(array_column($res['devices'], 'on_top'))->toBe([true, true]);
+
+    [$err, $res] = mcpTool($token, 'update_equipment', ['tenant_id' => $t, 'equipment_id' => $eq->id, 'rack_id' => $rack->id, 'u_start' => 4, 'u_height' => 1]);
+    expect($err)->toBeFalse()->and($res['data']['position'])->toMatchArray(['on_top' => false, 'u_start' => 4]);
+});

@@ -16,7 +16,7 @@ class GetRack extends TramaTool
 {
     protected string $name = 'get_rack';
 
-    protected string $description = 'Rack details: size, the devices mounted in it with their U position (front/rear), and the free rack units on each side. Use it before placing a device.';
+    protected string $description = 'Rack details: size, the devices mounted in it with their U position (front/rear) or on_top when they sit on top of it, and the free rack units on each side. Use it before placing a device.';
 
     protected string $ability = 'racks:read';
 
@@ -59,6 +59,7 @@ class GetRack extends TramaTool
                     'name' => $e->name,
                     'type' => $e->type?->value,
                     'mounted' => (bool) $e->mounted,
+                    'on_top' => (bool) $e->on_top,
                     'u_start' => $e->position_u_start,
                     'u_height' => $e->position_u_height,
                     'side' => $e->position_orient ?? 'front',

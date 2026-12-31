@@ -4,6 +4,15 @@ Release numerate (SemVer, file `VERSION`) e, prima della 1.0.0, commit di
 prodotto raggruppati per fase. Le fasi di sviluppo sono
 descritte in `docs/PHASE_*.md`.
 
+## [Non rilasciato]
+
+### API e connettore MCP
+
+- Un dispositivo si può mettere sopra al rack (`on_top`), e `get_rack` e la
+  risposta dell'API dicono quali dispositivi ci sono.
+- Corretto: un dispositivo sopra al rack non si poteva più modificare, perché
+  ogni modifica chiedeva la posizione in U.
+
 ## [1.2.2] — 2026-12-25
 
 ### Documentazione PDF

@@ -27,6 +27,7 @@ class EquipmentRules
             'firmware' => 'nullable|string|max:80',
             'asset_tag' => 'nullable|string|max:80',
             'mounted' => 'nullable|boolean',
+            'on_top' => 'nullable|boolean',
             'locked' => 'nullable|boolean',
             'position_u_start' => 'nullable|integer|min:1|max:60',
             'position_u_height' => 'nullable|integer|min:1|max:60',

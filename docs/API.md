@@ -256,7 +256,8 @@ hypervisor), `status`, `per_page`.
 | `description` | string | |
 | `rack_id` | int | Rack in cui è montato |
 | `room_id` | int | Locale. Per un apparato in rack è quello del rack; da solo colloca l'apparato nel locale **senza armadio** |
-| `mounted` | bool | Con `true` sono obbligatori `rack_id`, `position_u_start` e `position_u_height` |
+| `mounted` | bool | Con `true` sono obbligatori `rack_id`, `position_u_start` e `position_u_height`, salvo con `on_top` |
+| `on_top` | bool | L'apparato è appoggiato sopra al rack. Nella risposta è in `position` |
 | `position_u_start` / `position_u_height` | int 1…60 | Prima U e numero di U occupate |
 | `position_orient` | `front` \| `rear` | |
 | `locked` | bool | Impedisce lo spostamento dalla vista rack |
@@ -274,6 +275,12 @@ Se la posizione è occupata o esce dal rack, la risposta è `422` su `position_u
   `template_id`. La risposta include le interfacce create e `template_id`.
 - È una copia: modifiche successive al template non toccano l'apparato. In `PATCH`
   `template_id` non è ammesso (`422`).
+
+**Apparato sopra al rack** (`on_top`):
+- Passa `rack_id` e `on_top: true`: l'apparato risulta montato ma non occupa U. Con
+  `position_u_start` o `mounted: false` la risposta è `422` su `on_top`.
+- Resta sopra al rack finché non indichi `position_u_start` e `position_u_height`, che
+  lo spostano nelle U, oppure lo togli dal rack.
 
 **Apparato in un locale senza armadio** (switch a muro, firewall da scrivania, NAS…):
 - Passa `room_id` senza `mounted: true`, per esempio `{"name":"SW-WALL","type":"switch","room_id":7}`.

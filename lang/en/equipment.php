@@ -117,6 +117,7 @@ return [
     'err_host_only_vm' => 'Only virtual machines have a hypervisor host.',
     'err_vm_not_mountable' => 'A virtual machine cannot be mounted in a rack.',
     'err_room_missing' => 'The room does not exist.',
+    'err_on_top_conflict' => 'A device on top of the rack takes no units: do not give a start unit or mounted false.',
     'err_room_not_rack' => 'The room does not match the rack\'s room.',
     'err_vlan_range' => 'Invalid range: ":token". Use numbers 1-4094.',
     'err_vlan_out_of_range' => 'VLAN out of range 1-4094: ":token".',
